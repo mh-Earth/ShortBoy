@@ -1,0 +1,55 @@
+{
+  "id": "dark",
+  "name": "Default Dark",
+  "author": "Launcher",
+  "variables": {
+    "button-bg"           : "#16161F",
+    "button-bg-hover"     : "#1F1F30",
+    "button-bg-press"     : "#101018",
+    "button-border"       : "#252535",
+    "button-text"         : "#7070A0",
+    "button-text-hover"   : "#E0E0F2",
+    "button-radius"       : "14",
+
+    "canvas-bg"           : "#0F0F13",
+    "card-bg"             : "#16161F",
+    "accent"              : "#5E6AD2",
+    "accent-dim"          : "#23264A",
+
+    "add-bg"              : "#14141E",
+    "add-bg-hover"        : "#1C1C2E",
+    "add-border"          : "#1A1A2A",
+
+    "placeholder-bg"      : "#0F0F13",
+    "placeholder-border"  : "#1E1E2E",
+    "placeholder-plus"    : "#252535",
+
+    "toolbar-bg"          : "#16161F",
+    "toolbar-border"      : "#1A1A2A",
+    "toolbar-text"        : "#606080",
+    "toolbar-text-hover"  : "#C0C0E0",
+    "toolbar-btn-hover"   : "#1C1C2A",
+
+    "text-primary"        : "#E2E2F2",
+    "text-secondary"      : "#9898B2",
+    "text-muted"          : "#525268",
+    "text-disabled"       : "#303045",
+
+    "input-bg"            : "#0D0D16",
+    "input-border"        : "#222235",
+    "input-border-focus"  : "{{accent}}",
+
+    "menu-bg"             : "#1C1C28",
+    "menu-border"         : "#2E2E48",
+    "menu-hover"          : "#252540",
+
+    "scrollbar-handle"    : "#2A2A40",
+    "scrollbar-hover"     : "#3A3A58",
+
+    "status-bg"           : "#16161F",
+    "status-border"       : "#1A1A2A",
+    "status-text"         : "#505068",
+
+    "font-family"         : "Segoe UI, Inter, sans-serif"
+  }
+}

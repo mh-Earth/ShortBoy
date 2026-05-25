@@ -1,0 +1,55 @@
+{
+  "id": "glass",
+  "name": "Modern Glass",
+  "author": "Launcher",
+  "variables": {
+    "button-bg"           : "#1C1C32",
+    "button-bg-hover"     : "#28284A",
+    "button-bg-press"     : "#12122A",
+    "button-border"       : "#34346A",
+    "button-text"         : "#8888C0",
+    "button-text-hover"   : "#F0F0FF",
+    "button-radius"       : "18",
+
+    "canvas-bg"           : "#0C0C1A",
+    "card-bg"             : "#18183A",
+    "accent"              : "#8B8FFF",
+    "accent-dim"          : "#2A2A60",
+
+    "add-bg"              : "#16163A",
+    "add-bg-hover"        : "#22225A",
+    "add-border"          : "#2A2A5A",
+
+    "placeholder-bg"      : "#0C0C1A",
+    "placeholder-border"  : "#22224A",
+    "placeholder-plus"    : "#303068",
+
+    "toolbar-bg"          : "#16163A",
+    "toolbar-border"      : "#20205A",
+    "toolbar-text"        : "#7070B0",
+    "toolbar-text-hover"  : "#D0D0FF",
+    "toolbar-btn-hover"   : "#20204A",
+
+    "text-primary"        : "#EBEBFF",
+    "text-secondary"      : "#A0A0D8",
+    "text-muted"          : "#5050A0",
+    "text-disabled"       : "#28285A",
+
+    "input-bg"            : "#10103A",
+    "input-border"        : "#28286A",
+    "input-border-focus"  : "{{accent}}",
+
+    "menu-bg"             : "#1A1A48",
+    "menu-border"         : "#30308A",
+    "menu-hover"          : "#26267A",
+
+    "scrollbar-handle"    : "#30308A",
+    "scrollbar-hover"     : "#4444A0",
+
+    "status-bg"           : "#16163A",
+    "status-border"       : "#20205A",
+    "status-text"         : "#5050A0",
+
+    "font-family"         : "Segoe UI, Inter, sans-serif"
+  }
+}

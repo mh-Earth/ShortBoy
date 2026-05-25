@@ -1,0 +1,8 @@
+{
+  "version": 1,
+  "appearance": {
+    "tile_size": "medium",
+    "theme": "dracula"
+  },
+  "general": {}
+}

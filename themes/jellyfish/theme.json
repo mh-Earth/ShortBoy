@@ -1,0 +1,55 @@
+{
+  "id": "jellyfish",
+  "name": "Jellyfish",
+  "author": "Launcher",
+  "variables": {
+    "button-bg"           : "#1E1F35",
+    "button-bg-hover"     : "#2A2B4A",
+    "button-bg-press"     : "#141528",
+    "button-border"       : "#2E2C58",
+    "button-text"         : "#7A78C0",
+    "button-text-hover"   : "#E8E6FF",
+    "button-radius"       : "16",
+
+    "canvas-bg"           : "#1A1B2E",
+    "card-bg"             : "#1E1F35",
+    "accent"              : "#9C89F6",
+    "accent-dim"          : "#2D2B55",
+
+    "add-bg"              : "#191A30",
+    "add-bg-hover"        : "#252645",
+    "add-border"          : "#252444",
+
+    "placeholder-bg"      : "#1A1B2E",
+    "placeholder-border"  : "#252444",
+    "placeholder-plus"    : "#2E2C58",
+
+    "toolbar-bg"          : "#1E1F35",
+    "toolbar-border"      : "#252444",
+    "toolbar-text"        : "#5E5C9A",
+    "toolbar-text-hover"  : "#C0BEFF",
+    "toolbar-btn-hover"   : "#252645",
+
+    "text-primary"        : "#E2E0FF",
+    "text-secondary"      : "#9E9CCE",
+    "text-muted"          : "#4E4C88",
+    "text-disabled"       : "#2C2A50",
+
+    "input-bg"            : "#151628",
+    "input-border"        : "#2A285A",
+    "input-border-focus"  : "{{accent}}",
+
+    "menu-bg"             : "#1E1F3A",
+    "menu-border"         : "#32308A",
+    "menu-hover"          : "#28267A",
+
+    "scrollbar-handle"    : "#2E2C70",
+    "scrollbar-hover"     : "#4442A0",
+
+    "status-bg"           : "#1E1F35",
+    "status-border"       : "#252444",
+    "status-text"         : "#4E4C88",
+
+    "font-family"         : "Segoe UI, Inter, sans-serif"
+  }
+}
