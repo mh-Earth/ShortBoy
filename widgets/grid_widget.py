@@ -31,6 +31,7 @@ class GridWidget(QWidget):
     add_existing_requested: Signal = Signal()
     edit_requested: Signal = Signal(dict)
     delete_requested: Signal = Signal(dict)
+    icon_refresh_requested: Signal = Signal(dict)
     order_changed: Signal = Signal(list)
 
     def __init__(self, parent: QWidget | None = None) -> None:
@@ -114,6 +115,7 @@ class GridWidget(QWidget):
             btn.launch_requested.connect(self.launch_requested)
             btn.edit_requested.connect(self.edit_requested)
             btn.delete_requested.connect(self.delete_requested)
+            btn.icon_refresh_requested.connect(self.icon_refresh_requested)
             btn.swap_requested.connect(self._on_swap_requested)
             self._buttons.append(btn)
 
@@ -213,10 +215,6 @@ class GridWidget(QWidget):
         if src is None or tgt is None:
             return
         src_data, tgt_data = src.data(), tgt.data()
-        if src_data.get("category", "Uncategorized") != tgt_data.get(
-            "category", "Uncategorized"
-        ):
-            return
         src.set_data({**tgt_data})
         tgt.set_data({**src_data})
         self.order_changed.emit(self._current_id_order())

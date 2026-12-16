@@ -89,6 +89,7 @@ class LauncherButton(QAbstractButton):
     launch_requested: Signal = Signal(dict)
     edit_requested  : Signal = Signal(dict)
     delete_requested: Signal = Signal(dict)
+    icon_refresh_requested: Signal = Signal(dict)
     swap_requested  : Signal = Signal(str, str)   # (source_id, target_id)
 
     def __init__(self, data: dict[str, Any], parent=None) -> None:
@@ -175,10 +176,9 @@ class LauncherButton(QAbstractButton):
         )
 
         mime = QMimeData()
-        mime.setText(launcher_id)
         mime.setData(
-            "application/x-shortboy-category",
-            str(self._data.get("category", "Uncategorized")).encode("utf-8"),
+            "application/x-shortboy-launcher",
+            launcher_id.encode("utf-8"),
         )
 
         drag = QDrag(self)
@@ -198,15 +198,11 @@ class LauncherButton(QAbstractButton):
     # ── Drop target ───────────────────────────────────────────────────────────
 
     def dragEnterEvent(self, e) -> None:
-        source_category = bytes(
-            e.mimeData().data("application/x-shortboy-category")
+        mime = e.mimeData()
+        source_id = bytes(
+            mime.data("application/x-shortboy-launcher")
         ).decode("utf-8", errors="replace")
-        target_category = str(self._data.get("category", "Uncategorized"))
-        if (
-            e.mimeData().hasText()
-            and e.mimeData().text() != self._data.get("id")
-            and source_category.casefold() == target_category.casefold()
-        ):
+        if source_id and source_id != self._data.get("id"):
             e.acceptProposedAction()
             self._is_drop_target = True
             self.update()
@@ -221,20 +217,14 @@ class LauncherButton(QAbstractButton):
     def dropEvent(self, e) -> None:
         self._is_drop_target = False
         self.update()
-        source_category = bytes(
-            e.mimeData().data("application/x-shortboy-category")
+        source_id = bytes(
+            e.mimeData().data("application/x-shortboy-launcher")
         ).decode("utf-8", errors="replace")
-        target_category = str(self._data.get("category", "Uncategorized"))
-        if (
-            e.mimeData().hasText()
-            and source_category.casefold() == target_category.casefold()
-        ):
-            src = e.mimeData().text()
-            tgt = self._data.get("id", "")
-            if src and tgt and src != tgt:
-                self.swap_requested.emit(src, tgt)
-                e.acceptProposedAction()
-                return
+        target_id = self._data.get("id", "")
+        if source_id and target_id and source_id != target_id:
+            self.swap_requested.emit(source_id, target_id)
+            e.acceptProposedAction()
+            return
         e.ignore()
 
     # ── Context menu ──────────────────────────────────────────────────────────
@@ -243,6 +233,9 @@ class LauncherButton(QAbstractButton):
         menu = QMenu(self)
         menu.setStyleSheet(get_theme_manager().render_stylesheet(_MENU_QSS))
         act_edit   = menu.addAction("✏   Edit")
+        act_refresh_icon = None
+        if str(self._data.get("type", "")).casefold() == "url":
+            act_refresh_icon = menu.addAction("↻   Refresh website icon")
         menu.addSeparator()
         act_delete = menu.addAction("🗑   Delete")
         act_delete.setObjectName("deleteAction")
@@ -250,6 +243,8 @@ class LauncherButton(QAbstractButton):
         chosen = menu.exec(e.globalPos())
         if chosen is act_edit:
             self.edit_requested.emit(dict(self._data))
+        elif act_refresh_icon is not None and chosen is act_refresh_icon:
+            self.icon_refresh_requested.emit(dict(self._data))
         elif chosen is act_delete:
             self.delete_requested.emit(dict(self._data))
 

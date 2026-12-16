@@ -98,6 +98,38 @@ class DatabaseManagerTests(unittest.TestCase):
             ["Updated"],
         )
 
+    def test_partial_reorder_preserves_unselected_launcher_slots(self) -> None:
+        database = DatabaseManager(
+            self.root / "partial-reorder.db",
+            legacy_launchers_path=None,
+            legacy_config_path=None,
+        )
+        first = database.add_launcher({
+            "label": "First",
+            "target": "first.exe",
+            "type": "app",
+            "category": "Work",
+        })
+        hidden = database.add_launcher({
+            "label": "Hidden",
+            "target": "hidden.exe",
+            "type": "app",
+            "category": "Personal",
+        })
+        third = database.add_launcher({
+            "label": "Third",
+            "target": "third.exe",
+            "type": "app",
+            "category": "Work",
+        })
+        assert first is not None and hidden is not None and third is not None
+
+        self.assertTrue(database.reorder([third["id"], first["id"]]))
+        self.assertEqual(
+            [entry["label"] for entry in database.load_launchers()],
+            ["Third", "Hidden", "First"],
+        )
+
     def test_bulk_category_update_is_atomic(self) -> None:
         database = DatabaseManager(
             self.root / "categories.db",

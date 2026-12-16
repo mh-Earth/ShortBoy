@@ -11,13 +11,13 @@ organised in a responsive grid. Built with Python and PySide6.
 |---|---|
 | Launcher tiles | Open websites in default browser or run `.exe` / commands |
 | Add / Edit / Delete | Full CRUD via a polished dialog |
-| Website icons | Downloads the largest declared site icon, falling back to `/favicon.ico`, when adding a URL without a custom icon |
+| Website icons | Downloads the largest declared site icon (or `/favicon.ico`) when adding a URL without a custom icon; refresh from the edit dialog or launcher context menu |
 | Categories | Assign launchers, filter from the left sidebar, and manage names in Settings |
-| Drag-and-drop | Reorder tiles — order saved automatically |
+| Drag-and-drop | Reorder tiles, including across categories in All view — order saved automatically |
 | Status bar | Shows transient feedback and a compact launcher/category summary |
 | SQLite persistence | Launcher data and app settings stored in `data/shortboy.db` |
 | Auto-expanding grid | Adds rows when all slots are filled |
-| Error toasts | Non-blocking animated notifications on launch failure |
+| Error dialogs | Standard Windows-style dialogs for errors |
 | Themes | Choose Light, Dark, Modern Glass, or Liquid Glass |
 
 ---
@@ -79,7 +79,7 @@ main.py
         │     ├── AddButtonTile  ×1      ← always last filled slot
         │     └── PlaceholderTile ×M    ← empty slots
         ├── AddButtonDialog (dialogs/)   ← add / edit form
-        ├── ErrorToast (ui/)             ← non-blocking error popup
+        ├── Error dialogs (ui/)           ← standard platform dialogs
         └── launcher.launch() (logic/)  ← URL / app execution
 ```
 
@@ -126,4 +126,20 @@ updates its launchers; removing one moves those launchers to `Uncategorized`.
 |---|---|
 | `Ctrl+N` | Open Add Button dialog |
 | `Esc` | Close any open dialog |
-| Right-click tile | Edit / Delete context menu |
+| Right-click tile | Edit / Delete; refresh website icon for URL launchers |
+
+---
+
+## Build the Windows Installer
+
+Install the project dependencies and Inno Setup 6, then run these commands
+from the project directory:
+
+```powershell
+python -m pip install .
+python -m PyInstaller --noconfirm --clean --distpath dist\release --workpath build\release main.spec
+& "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" .\ShortBoy.iss
+```
+
+The installer is written to `dist\installer\ShortBoy-Setup.exe`. It installs
+per-user under `%LOCALAPPDATA%\Programs\ShortBoy`.

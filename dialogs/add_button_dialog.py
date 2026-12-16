@@ -9,7 +9,7 @@ import re
 from pathlib import Path
 from typing import Any
 
-from PySide6.QtCore import Qt
+from PySide6.QtCore import Qt, Signal
 from PySide6.QtGui import QKeySequence, QShortcut
 from PySide6.QtWidgets import (
     QDialog,
@@ -157,6 +157,8 @@ class AddButtonDialog(QDialog):
         data = dlg.result_data()   # includes original "id"
     """
 
+    icon_refresh_requested: Signal = Signal(object, str, str)
+
     def __init__(
         self,
         parent: QWidget | None = None,
@@ -179,6 +181,7 @@ class AddButtonDialog(QDialog):
 
         self._type: str = "url"
         self._result: dict[str, Any] = {}
+        self._icon_refreshing = False
 
         self._build_ui()
         self._connect_signals()
@@ -208,6 +211,18 @@ class AddButtonDialog(QDialog):
     def result_data(self) -> dict[str, Any]:
         """Return validated form data. Call only after Accepted."""
         return dict(self._result)
+
+    def set_icon_refreshing(self, refreshing: bool) -> None:
+        self._icon_refreshing = refreshing
+        self._btn_refresh_icon.setText("Loading..." if refreshing else "Refresh")
+        self._validate()
+
+    def apply_refreshed_icon(self, target: str, icon_path: str) -> bool:
+        self.set_icon_refreshing(False)
+        if self._inp_target.text().strip() != target:
+            return False
+        self._inp_icon.setText(icon_path)
+        return True
 
     # ── Build ─────────────────────────────────────────────────────────────────
 
@@ -319,11 +334,23 @@ class AddButtonDialog(QDialog):
         lay = QHBoxLayout(row); lay.setContentsMargins(0,0,0,0); lay.setSpacing(6)
         self._inp_icon = self._inp("Leave blank to auto-generate from initials")
         self._inp_icon.setFixedHeight(34)
-        btn = QPushButton("Browse …")
-        btn.setObjectName("browseBtn"); btn.setFixedSize(80, 34)
-        btn.setCursor(Qt.PointingHandCursor)
-        btn.clicked.connect(self._pick_icon)
-        lay.addWidget(self._inp_icon, 1); lay.addWidget(btn)
+        self._btn_browse_icon = QPushButton("Browse …")
+        self._btn_browse_icon.setObjectName("browseBtn")
+        self._btn_browse_icon.setFixedSize(80, 34)
+        self._btn_browse_icon.setCursor(Qt.PointingHandCursor)
+        self._btn_browse_icon.clicked.connect(self._pick_icon)
+        self._btn_refresh_icon = QPushButton("Refresh")
+        self._btn_refresh_icon.setObjectName("browseBtn")
+        self._btn_refresh_icon.setFixedSize(76, 34)
+        self._btn_refresh_icon.setCursor(Qt.PointingHandCursor)
+        self._btn_refresh_icon.setToolTip(
+            "Download or refresh this website's icon. Save changes to keep it."
+        )
+        self._btn_refresh_icon.setVisible(False)
+        self._btn_refresh_icon.clicked.connect(self._request_icon_refresh)
+        lay.addWidget(self._inp_icon, 1)
+        lay.addWidget(self._btn_browse_icon)
+        lay.addWidget(self._btn_refresh_icon)
         return row
 
     # ── Footer ────────────────────────────────────────────────────────────────
@@ -372,6 +399,7 @@ class AddButtonDialog(QDialog):
         self._btn_url.clicked.connect(lambda: self._on_type_changed("url"))
         self._btn_app.clicked.connect(lambda: self._on_type_changed("app"))
         self._btn_browse_exe.clicked.connect(self._pick_executable)
+        self._inp_target.textChanged.connect(self._update_refresh_button)
         self._inp_title.textChanged.connect(self._validate)
         self._inp_target.textChanged.connect(self._validate)
         self._btn_cancel.clicked.connect(self.reject)
@@ -398,8 +426,37 @@ class AddButtonDialog(QDialog):
             )
             self._btn_browse_exe.setVisible(True)
 
+        self._btn_refresh_icon.setVisible(self._edit_mode and is_url)
         self._clear_errors()
         self._validate()
+
+    def _request_icon_refresh(self) -> None:
+        launcher_id = self._edit_data.get("id")
+        target = self._inp_target.text().strip()
+        if target.startswith("www."):
+            target = "https://" + target
+            self._inp_target.setText(target)
+        if (
+            not isinstance(launcher_id, str)
+            or not launcher_id
+            or not target.startswith(("http://", "https://"))
+        ):
+            return
+        self.set_icon_refreshing(True)
+        self.icon_refresh_requested.emit(self, launcher_id, target)
+
+    def _update_refresh_button(self, *_args) -> None:
+        target = self._inp_target.text().strip()
+        valid_target = target.startswith(("http://", "https://", "www."))
+        launcher_id = self._edit_data.get("id")
+        has_id = isinstance(launcher_id, str) and bool(launcher_id)
+        self._btn_refresh_icon.setEnabled(
+            self._edit_mode
+            and self._type == "url"
+            and has_id
+            and valid_target
+            and not self._icon_refreshing
+        )
 
     # ── File pickers ──────────────────────────────────────────────────────────
 
@@ -431,7 +488,8 @@ class AddButtonDialog(QDialog):
         ok = bool(title) and bool(target)
         if ok and self._type == "url":
             ok = target.startswith(("http://", "https://", "www."))
-        self._btn_add.setEnabled(ok)
+        self._btn_add.setEnabled(ok and not self._icon_refreshing)
+        self._update_refresh_button()
         # Clear red borders while user is typing
         self._set_error(self._inp_title, False)
         self._set_error(self._inp_target, False)

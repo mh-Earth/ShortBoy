@@ -8,8 +8,9 @@ a = Analysis(
     binaries=[],
     datas=[
         ('assets/style.qss', 'assets/'),
+        ('icon.ico', '.'),
+        ('icon.png', '.'),
         *collect_data_files('themes', include_py_files=False),
-        
     ],
     hiddenimports=[],
     hookspath=[],

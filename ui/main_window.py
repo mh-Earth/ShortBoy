@@ -30,7 +30,7 @@ from logic.launcher            import launch as do_launch
 from storage.config_manager    import ConfigManager
 from storage.database_manager  import DatabaseError, DatabaseManager
 from storage.favicon_manager   import download_favicon
-from ui.error_toast            import ErrorToast
+from ui.error_dialog           import show_error_dialog
 from ui.tray_icon              import TrayIcon
 from app_support              import SettingsManager
 from widgets.grid_widget       import GridWidget
@@ -94,6 +94,10 @@ class MainWindow(QMainWindow):
         self._all_launchers: list[dict] = []
         self._storage_available = False
         self._favicon_tasks: dict[str, _FaviconFetch] = {}
+        self._launcher_icon_refreshes: dict[str, _FaviconFetch] = {}
+        self._edit_icon_refreshes: dict[
+            str, tuple[_FaviconFetch, AddButtonDialog]
+        ] = {}
 
         self._init_tile_size()
         self._init_theme()           # load saved theme before building UI
@@ -345,6 +349,9 @@ class MainWindow(QMainWindow):
         self._grid.add_existing_requested.connect(self._on_add_existing_requested)
         self._grid.edit_requested.connect(self._on_edit_requested)
         self._grid.delete_requested.connect(self._on_delete_requested)
+        self._grid.icon_refresh_requested.connect(
+            self._on_launcher_icon_refresh_requested
+        )
         self._grid.order_changed.connect(self._on_order_changed)
 
         self._scroll.setWidget(self._grid)
@@ -542,7 +549,7 @@ class MainWindow(QMainWindow):
             "⚠  Database unavailable — changes are disabled.",
             ttl=30_000,
         )
-        ErrorToast.show_in(
+        show_error_dialog(
             parent=self.centralWidget(),
             title="Database error",
             detail=str(error),
@@ -657,10 +664,30 @@ class MainWindow(QMainWindow):
 
         if error:
             log.error("Favicon download failed for launcher %s: %s", launcher_id, error)
-            self.set_status("Website icon unavailable; using launcher initials.")
+            label = task.label if task is not None else "launcher"
+            self.set_status(
+                f"⚠  Could not fetch the website icon for ‘{label}’; "
+                "using launcher initials.",
+                ttl=6_000,
+            )
+            show_error_dialog(
+                parent=self.centralWidget(),
+                title="Website icon download failed",
+                detail=f"Could not fetch an icon for ‘{label}’. Using launcher initials.",
+            )
             return
         if not icon_path:
-            self.set_status("Website icon unavailable; using launcher initials.")
+            label = task.label if task is not None else "launcher"
+            self.set_status(
+                f"⚠  No website icon found for ‘{label}’; "
+                "using launcher initials.",
+                ttl=6_000,
+            )
+            show_error_dialog(
+                parent=self.centralWidget(),
+                title="No website icon found",
+                detail=f"‘{label}’ will use its initials instead.",
+            )
             return
 
         launcher = next(
@@ -681,6 +708,178 @@ class MainWindow(QMainWindow):
             label = task.label if task is not None else "Launcher"
             self.set_status(f"Website icon loaded for \u2018{label}\u2019.")
 
+    def _on_edit_icon_refresh_requested(
+        self,
+        dialog: AddButtonDialog,
+        launcher_id: str,
+        target: str,
+    ) -> None:
+        if not self._storage_available:
+            dialog.set_icon_refreshing(False)
+            self.set_status(
+                "⚠  Database unavailable; icon was not refreshed.",
+                ttl=6_000,
+            )
+            return
+        if launcher_id in self._edit_icon_refreshes:
+            dialog.set_icon_refreshing(False)
+            self.set_status("An icon refresh is already in progress.")
+            return
+
+        task = _FaviconFetch(launcher_id, "Launcher", target)
+        task.setAutoDelete(False)
+        task.signals.completed.connect(self._on_edit_icon_refresh_fetched)
+        self._edit_icon_refreshes[launcher_id] = (task, dialog)
+        QThreadPool.globalInstance().start(task)
+        self.set_status("Fetching website icon…")
+
+    def _on_edit_icon_refresh_fetched(
+        self,
+        launcher_id: str,
+        icon_path: str,
+        error: str,
+    ) -> None:
+        request = self._edit_icon_refreshes.pop(launcher_id, None)
+        if request is None:
+            return
+        task, dialog = request
+        if not dialog.isVisible():
+            return
+        if error:
+            log.error("Icon refresh failed for launcher %s: %s", launcher_id, error)
+            dialog.set_icon_refreshing(False)
+            self.set_status(
+                "⚠  Website icon refresh failed; try again.",
+                ttl=6_000,
+            )
+            show_error_dialog(
+                parent=dialog,
+                title="Website icon refresh failed",
+                detail="Could not fetch the icon. Please try again.",
+            )
+            return
+        if not icon_path:
+            dialog.set_icon_refreshing(False)
+            self.set_status(
+                "⚠  No usable website icon was found at this URL.",
+                ttl=6_000,
+            )
+            show_error_dialog(
+                parent=dialog,
+                title="No website icon found",
+                detail="This website does not provide a usable icon.",
+            )
+            return
+        if not dialog.apply_refreshed_icon(task.target, icon_path):
+            self.set_status(
+                "The URL changed while refreshing. Refresh the icon again to match it.",
+                ttl=6_000,
+            )
+            return
+        self.set_status("Icon downloaded. Save changes to apply it.")
+
+    def _on_launcher_icon_refresh_requested(self, data: dict) -> None:
+        launcher_id = data.get("id")
+        target = data.get("target")
+        label = str(data.get("label") or "Launcher")
+        if (
+            not isinstance(launcher_id, str)
+            or not launcher_id
+            or not isinstance(target, str)
+            or not target
+            or str(data.get("type", "")).casefold() != "url"
+        ):
+            self.set_status("⚠  Icon refresh is only available for website launchers.")
+            return
+        if not self._storage_available:
+            self.set_status(
+                "⚠  Database unavailable; icon was not refreshed.",
+                ttl=6_000,
+            )
+            show_error_dialog(
+                parent=self.centralWidget(),
+                title="Icon refresh unavailable",
+                detail="The database is unavailable. The icon was not refreshed.",
+            )
+            return
+        if launcher_id in self._launcher_icon_refreshes:
+            self.set_status("An icon refresh is already in progress.")
+            return
+
+        task = _FaviconFetch(launcher_id, label, target)
+        task.setAutoDelete(False)
+        task.signals.completed.connect(self._on_launcher_icon_refresh_fetched)
+        self._launcher_icon_refreshes[launcher_id] = task
+        QThreadPool.globalInstance().start(task)
+        self.set_status(f"Refreshing website icon for ‘{label}’…")
+
+    def _on_launcher_icon_refresh_fetched(
+        self,
+        launcher_id: str,
+        icon_path: str,
+        error: str,
+    ) -> None:
+        task = self._launcher_icon_refreshes.pop(launcher_id, None)
+        if task is None or not self._storage_available:
+            return
+
+        if error:
+            log.error("Icon refresh failed for launcher %s: %s", launcher_id, error)
+            self.set_status(
+                f"⚠  Could not refresh the website icon for ‘{task.label}’.",
+                ttl=6_000,
+            )
+            show_error_dialog(
+                parent=self.centralWidget(),
+                title="Website icon refresh failed",
+                detail=f"Could not fetch an icon for ‘{task.label}’.",
+            )
+            return
+        if not icon_path:
+            self.set_status(
+                f"⚠  No usable website icon was found for ‘{task.label}’.",
+                ttl=6_000,
+            )
+            show_error_dialog(
+                parent=self.centralWidget(),
+                title="No website icon found",
+                detail=f"The existing icon for ‘{task.label}’ was kept.",
+            )
+            return
+
+        launcher = next(
+            (entry for entry in self._all_launchers if entry.get("id") == launcher_id),
+            None,
+        )
+        if (
+            launcher is None
+            or str(launcher.get("type", "")).casefold() != "url"
+            or launcher.get("target") != task.target
+        ):
+            self.set_status(
+                f"‘{task.label}’ changed while refreshing; its icon was not updated.",
+                ttl=6_000,
+            )
+            return
+        try:
+            updated = self._storage.update_launcher(
+                launcher_id,
+                {"icon": icon_path},
+            )
+        except DatabaseError as exc:
+            self._handle_database_error(exc)
+            return
+        if not updated:
+            self.set_status("⚠  Could not save the refreshed website icon.", ttl=6_000)
+            show_error_dialog(
+                parent=self.centralWidget(),
+                title="Could not save icon",
+                detail=f"The refreshed icon for ‘{task.label}’ was not saved.",
+            )
+            return
+        if self._load_from_storage():
+            self.set_status(f"Website icon refreshed for ‘{task.label}’.")
+
     # ── Dialog: Edit ──────────────────────────────────────────────────────────
 
     def _on_edit_requested(self, data: dict) -> None:
@@ -689,6 +888,7 @@ class MainWindow(QMainWindow):
             data=data,
             categories=self._config.get_categories(),
         )
+        dlg.icon_refresh_requested.connect(self._on_edit_icon_refresh_requested)
         if dlg.exec() != AddButtonDialog.Accepted:
             self.set_status("Edit cancelled.", ttl=2_000)
             return
@@ -810,7 +1010,7 @@ class MainWindow(QMainWindow):
             self.set_status(f"▶  {result.message}")
         else:
             self.set_status(f"⚠  {result.message}", ttl=6_000)
-            ErrorToast.show_in(
+            show_error_dialog(
                 parent=self.centralWidget(),
                 title=result.message,
                 detail=result.detail,
@@ -943,12 +1143,3 @@ class MainWindow(QMainWindow):
             "Double-click the icon to reopen it, or right-click to Exit.",
             duration_ms=6_000,
         )
-
-    # ── Resize: reposition toast if visible ──────────────────────────────────
-
-    def resizeEvent(self, event) -> None:
-        super().resizeEvent(event)
-        canvas = self.centralWidget()
-        if canvas:
-            for child in canvas.findChildren(ErrorToast):
-                child._position_in_parent()

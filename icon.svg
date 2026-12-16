@@ -1,0 +1,64 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="mint" x1="112" y1="105" x2="222" y2="231" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#8CF0DC"/>
+      <stop offset="1" stop-color="#4BC9BE"/>
+    </linearGradient>
+    <linearGradient id="lavender" x1="292" y1="101" x2="405" y2="236" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#B5AEFF"/>
+      <stop offset="1" stop-color="#777EEA"/>
+    </linearGradient>
+    <linearGradient id="blue" x1="104" y1="280" x2="235" y2="409" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#83C9FF"/>
+      <stop offset="1" stop-color="#4B8FE6"/>
+    </linearGradient>
+    <linearGradient id="indigo" x1="285" y1="275" x2="414" y2="410" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#8496FF"/>
+      <stop offset="1" stop-color="#596DD8"/>
+    </linearGradient>
+    <filter id="tileShadow" x="68" y="70" width="376" height="382" color-interpolation-filters="sRGB" filterUnits="userSpaceOnUse">
+      <feFlood flood-opacity="0" result="BackgroundImageFix"/>
+      <feColorMatrix in="SourceAlpha" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 127 0" result="hardAlpha"/>
+      <feOffset dy="8"/>
+      <feGaussianBlur stdDeviation="9"/>
+      <feComposite in2="hardAlpha" operator="out"/>
+      <feColorMatrix values="0 0 0 0 0.02 0 0 0 0 0.03 0 0 0 0 0.12 0 0 0 0.32 0"/>
+      <feBlend in2="BackgroundImageFix" result="effect1_dropShadow"/>
+      <feBlend in="SourceGraphic" in2="effect1_dropShadow" result="shape"/>
+    </filter>
+  </defs>
+  <rect x="12" y="12" width="488" height="488" rx="122" fill="#1C2856"/>
+  <rect x="13" y="13" width="486" height="486" rx="121" fill="none" stroke="#FFFFFF" stroke-opacity=".12" stroke-width="2"/>
+
+  <g filter="url(#tileShadow)">
+    <rect x="91" y="91" width="148" height="148" rx="38" fill="url(#mint)"/>
+    <rect x="273" y="91" width="148" height="148" rx="38" fill="url(#lavender)"/>
+    <rect x="91" y="273" width="148" height="148" rx="38" fill="url(#blue)"/>
+    <rect x="273" y="273" width="148" height="148" rx="38" fill="url(#indigo)"/>
+  </g>
+
+  <g fill="none" stroke="#FFFFFF" stroke-linecap="round" stroke-linejoin="round" stroke-width="9">
+    <rect x="132" y="132" width="66" height="56" rx="12" opacity=".96"/>
+    <path d="M133 149h64" opacity=".96"/>
+  </g>
+  <g fill="#FFFFFF">
+    <circle cx="145" cy="141" r="3.5"/>
+    <circle cx="157" cy="141" r="3.5"/>
+    <circle cx="169" cy="141" r="3.5"/>
+  </g>
+
+  <g fill="none" stroke="#FFFFFF" stroke-linecap="round" stroke-linejoin="round" stroke-width="8" opacity=".96">
+    <circle cx="347" cy="165" r="38"/>
+    <path d="M309 165h76M347 127c11 11 17 24 17 38s-6 27-17 38M347 127c-11 11-17 24-17 38s6 27 17 38"/>
+  </g>
+
+  <g fill="none" stroke="#FFFFFF" stroke-linecap="round" stroke-linejoin="round" stroke-width="12" opacity=".96">
+    <path d="m135 321 31 27-31 27"/>
+    <path d="M177 375h28"/>
+  </g>
+
+  <g fill="none" stroke="#FFFFFF" stroke-linecap="round" stroke-linejoin="round" stroke-width="15">
+    <path d="m312 380 73-73"/>
+    <path d="M344 307h41v41"/>
+  </g>
+</svg>

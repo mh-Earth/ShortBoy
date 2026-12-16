@@ -120,7 +120,7 @@ def main() -> None:
         guard.release()
         sys.exit(1)
     # set app icon for the taskbar (also picked up by PyInstaller as the .exe icon)
-    window.setWindowIcon(QIcon("icon.ico"))
+    window.setWindowIcon(QIcon(str(_ROOT / "icon.ico")))
 
     # Secondary instance pings → show our window
     guard.show_requested.connect(window._on_tray_show)

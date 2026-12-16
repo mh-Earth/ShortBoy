@@ -349,8 +349,15 @@ class DatabaseManager:
     def reorder(self, ordered_ids: list[str]) -> bool:
         launchers = self.load_launchers()
         by_id = {entry["id"]: entry for entry in launchers}
-        ordered = [by_id.pop(item_id) for item_id in ordered_ids if item_id in by_id]
-        ordered.extend(by_id.values())
+        reordered_ids = list(dict.fromkeys(
+            item_id for item_id in ordered_ids if item_id in by_id
+        ))
+        reordered = iter(by_id[item_id] for item_id in reordered_ids)
+        reordered_set = set(reordered_ids)
+        ordered = [
+            next(reordered) if entry["id"] in reordered_set else entry
+            for entry in launchers
+        ]
         for position, entry in enumerate(ordered):
             entry["position"] = position
         return self.save_launchers(ordered)
