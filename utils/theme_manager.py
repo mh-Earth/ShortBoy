@@ -198,6 +198,21 @@ class ThemeManager(QObject):
                     lambda m, r=resolved: r.get(m.group(1), m.group(0)), val
                 )
         return resolved
+    
+    # list themes for PyInstaller
+    def list_themes(self) -> list[tuple[str, str]]:
+        """
+        Return a list of (source, target) paths for all themes, suitable for
+        PyInstaller's datas= argument.  The source is the theme folder path,
+        and the target is the relative path inside the bundled app.
+        """
+        result = []
+        if not _THEMES_DIR.exists():
+            return result
+        for d in _THEMES_DIR.iterdir():
+            if d.is_dir() and (d / "theme.json").exists() and (d / "style.qss").exists():
+                result.append((str(d), f"themes/{d.name}"))
+        return result
 
 
 # ── Singleton accessor ────────────────────────────────────────────────────────

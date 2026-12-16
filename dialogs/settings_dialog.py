@@ -50,6 +50,7 @@ QDialog#SettingsDialog {
     color: #303048;
     letter-spacing: 0.8px;
     padding: 0 4px;
+    background: transparent;
 }
 #navBtn {
     background-color: transparent;
@@ -66,11 +67,11 @@ QDialog#SettingsDialog {
 
 /* ── Content ── */
 #contentArea { background-color: transparent; }
-#panelTitle  { font-size: 15px; font-weight: 600; color: #D0D0EC; }
+#panelTitle  { font-size: 15px; font-weight: 600; color: #D0D0EC; background: transparent; }
 
 /* ── Setting row ── */
-#settingLabel { font-size: 12px; font-weight: 600; color: #A8A8C8; }
-#settingDesc  { font-size: 11px; color: #404058; }
+#settingLabel { font-size: 12px; font-weight: 600; color: #A8A8C8; background: transparent; }
+#settingDesc  { font-size: 11px; color: #404058; background: transparent; }
 
 /* ── Divider ── */
 #divider {
@@ -113,12 +114,12 @@ def _panels() -> list[dict[str, Any]]:
             "icon"          : "🎨",
             "widget_factory": _build_appearance_panel,
         },
-        # {
-        #     "id"            : "general",
-        #     "label"         : "General",
-        #     "icon"          : "⚙",
-        #     "widget_factory": _build_general_panel,
-        # },
+        {
+            "id"            : "general",
+            "label"         : "General",
+            "icon"          : "⚙",
+            "widget_factory": _build_general_panel,
+        },
     ]
 
 

@@ -39,8 +39,8 @@ AddButtonDialog {
     border-top-left-radius: 12px;
     border-top-right-radius: 12px;
 }
-#dlgTitle    { font-size: 14px; font-weight: 600; color: #D0D0E8; }
-#dlgSubtitle { font-size: 11px; color: #484862; }
+#dlgTitle    { font-size: 14px; font-weight: 600; color: #D0D0E8; background: transparent; }
+#dlgSubtitle { font-size: 11px; color: #484862; background: transparent; }
 
 /* Field labels */
 #fieldLabel {
@@ -48,6 +48,7 @@ AddButtonDialog {
     font-weight: 600;
     color: #50506E;
     letter-spacing: 0.8px;
+    background: transparent;
 }
 
 /* Type toggle pill */

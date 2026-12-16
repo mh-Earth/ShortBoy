@@ -99,7 +99,7 @@ QMenu::separator {{
 """
 
 # Optional override: drop a 32×32 or 64×64 PNG here
-_ICON_PATH = Path(__file__).parent.parent / "assets" / "tray_icon.png"
+_ICON_PATH = Path(__file__).parent.parent / "icon.png"
 
 
 # ─────────────────────────────────────────────────────────────────────────────

@@ -24,12 +24,12 @@
     {
       "id": "4822440f-5874-498a-b419-965f5154e04f",
       "label": "ChatGpt",
-      "target": "https://chatgpt.com/c/6a030ce9-5658-83ec-ae02-42d734457184",
+      "target": "https://chatgpt.com",
       "type": "url",
       "icon": "",
       "position": 2,
       "created_at": "2026-05-13T18:25:12",
-      "updated_at": "2026-05-22T00:56:25"
+      "updated_at": "2026-06-13T22:59:59"
     },
     {
       "id": "1eb8b385-bb8b-41fb-b3c0-778e2d4014fc",
@@ -39,7 +39,7 @@
       "icon": "",
       "position": 3,
       "created_at": "2026-05-22T00:55:48",
-      "updated_at": "2026-05-22T00:55:48"
+      "updated_at": "2026-06-13T23:00:03"
     },
     {
       "id": "cdc4ca53-f350-45a3-a661-6032428bed71",
@@ -59,17 +59,7 @@
       "icon": "",
       "position": 5,
       "created_at": "2026-05-16T08:39:49",
-      "updated_at": "2026-05-16T08:39:49"
-    },
-    {
-      "id": "3ad92fc3-a2eb-4442-8e52-a7738579fb83",
-      "label": "Albion",
-      "target": "D:\\Games\\Albion Online\\launcher\\AlbionLauncher.exe",
-      "type": "app",
-      "icon": "",
-      "position": 6,
-      "created_at": "2026-05-14T12:44:42",
-      "updated_at": "2026-05-14T12:44:42"
+      "updated_at": "2026-06-13T23:00:08"
     },
     {
       "id": "abbfe2da-43f5-4ef1-b7e6-9441dd0fed8b",
@@ -77,7 +67,7 @@
       "target": "code",
       "type": "app",
       "icon": "",
-      "position": 7,
+      "position": 6,
       "created_at": "2026-05-21T23:11:14",
       "updated_at": "2026-05-21T23:11:14"
     },
@@ -87,7 +77,7 @@
       "target": "https://fast.com",
       "type": "url",
       "icon": "",
-      "position": 8,
+      "position": 7,
       "created_at": "2026-05-22T00:54:22",
       "updated_at": "2026-05-22T00:55:01"
     },
@@ -97,7 +87,7 @@
       "target": "https://www.github.com",
       "type": "url",
       "icon": "",
-      "position": 9,
+      "position": 8,
       "created_at": "2026-05-21T23:08:11",
       "updated_at": "2026-05-21T23:08:11"
     },
@@ -107,9 +97,39 @@
       "target": "notepad",
       "type": "app",
       "icon": "",
-      "position": 10,
+      "position": 9,
       "created_at": "2026-05-14T17:00:14",
       "updated_at": "2026-05-22T00:56:57"
+    },
+    {
+      "id": "a6b2fd9e-373f-4527-88f5-5269134f92f3",
+      "label": "Binance",
+      "target": "https://www.binance.com/en",
+      "type": "url",
+      "icon": "",
+      "position": 10,
+      "created_at": "2026-06-13T22:59:30",
+      "updated_at": "2026-06-13T22:59:30"
+    },
+    {
+      "id": "7218e248-6c81-4cbf-9383-306dee8aa848",
+      "label": "Buyer-fee-calculato",
+      "target": "E:\\personal\\Usefull web apps\\Buyer-fee-calculator.html",
+      "type": "app",
+      "icon": "",
+      "position": 11,
+      "created_at": "2026-06-13T23:01:50",
+      "updated_at": "2026-06-13T23:01:50"
+    },
+    {
+      "id": "45ad814d-6062-413d-b393-7da75b5c53d3",
+      "label": "Banglawhisper",
+      "target": "E:/Program Files/BanglaWhisper/BanglaWhisper.exe",
+      "type": "app",
+      "icon": "",
+      "position": 12,
+      "created_at": "2026-10-19T12:03:17",
+      "updated_at": "2026-10-19T12:03:17"
     }
   ]
 }

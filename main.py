@@ -21,7 +21,7 @@ from pathlib import Path
 from PySide6.QtCore import QPropertyAnimation, QEasingCurve, QTimer
 from PySide6.QtGui  import QFont
 from PySide6.QtWidgets import QApplication
-
+from PySide6.QtGui import QIcon
 from ui.main_window        import MainWindow
 from utils.constants       import DUR_WINDOW_IN
 from utils.single_instance import SingleInstanceGuard
@@ -110,6 +110,8 @@ def main() -> None:
 
     # ── Main window ───────────────────────────────────────────────────────────
     window = MainWindow()
+    # set app icon for the taskbar (also picked up by PyInstaller as the .exe icon)
+    window.setWindowIcon(QIcon("icon.ico"))
 
     # Secondary instance pings → show our window
     guard.show_requested.connect(window._on_tray_show)
