@@ -37,8 +37,14 @@ macOS and Linux have per-user data paths, but are not regularly tested.
 
 ## Run from source
 
-Clone or download this repository, open a terminal in the project directory,
-then run:
+Clone the repository and enter its directory:
+
+```powershell
+git clone https://github.com/mh-Earth/ShortBoy.git
+cd ShortBoy
+```
+
+Then create a virtual environment, install PySide6, and start the application:
 
 ```powershell
 py -3.11 -m venv .venv
@@ -138,5 +144,4 @@ ShortBoy/
 
 ## License
 
-No license has been specified yet. Reuse and redistribution terms are therefore
-not defined.
+ShortBoy is licensed under the MIT License. See [LICENSE](LICENSE) for details.
