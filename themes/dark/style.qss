@@ -1,4 +1,4 @@
-/* ── Default Dark Theme ──────────────────────────────────────────────────── */
+/* ── Shared tokenized theme stylesheet ───────────────────────────────────── */
 
 * {
     font-family: {{font-family}};
@@ -13,21 +13,20 @@ QToolBar#mainToolbar {
     background-color: {{toolbar-bg}};
     border: none;
     border-bottom: 1px solid {{toolbar-border}};
-    padding: 4px 10px;
-    spacing: 4px;
+    padding: 2px 8px;
+    spacing: 6px;
     min-height: 32px;
-    max-height: 32px;
 }
 QToolBar#mainToolbar::separator {
     background-color: {{input-border}};
     width: 1px;
-    margin: 6px 6px;
+    margin: 4px 6px;
 }
 QToolBar#mainToolbar QToolButton {
     background-color: transparent;
     border: 1px solid transparent;
     border-radius: 7px;
-    padding: 5px 14px;
+    padding: 3px 12px;
     color: {{toolbar-text}};
     font-size: 12px;
     font-weight: 500;
@@ -51,6 +50,7 @@ QStatusBar {
     padding: 0 10px;
     min-height: 26px;
 }
+QStatusBar::item { border: none; }
 QStatusBar QLabel {
     color: {{status-text}};
     font-size: 11px;

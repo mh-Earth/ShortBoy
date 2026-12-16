@@ -20,12 +20,11 @@ from pathlib import Path
 
 from PySide6.QtCore import QPropertyAnimation, QEasingCurve, QTimer
 from PySide6.QtGui  import QFont
-from PySide6.QtWidgets import QApplication
+from PySide6.QtWidgets import QApplication, QMessageBox
 from PySide6.QtGui import QIcon
 from ui.main_window        import MainWindow
-from utils.constants       import DUR_WINDOW_IN
-from utils.single_instance import SingleInstanceGuard
-from utils.theme_manager   import get_theme_manager
+from app_support import DUR_WINDOW_IN, SingleInstanceGuard, get_theme_manager
+from storage.database_manager import DatabaseError
 
 # ── Logging ───────────────────────────────────────────────────────────────────
 logging.basicConfig(
@@ -109,7 +108,17 @@ def main() -> None:
         sys.exit(0)
 
     # ── Main window ───────────────────────────────────────────────────────────
-    window = MainWindow()
+    try:
+        window = MainWindow()
+    except DatabaseError as exc:
+        log.exception("Could not initialize the application database")
+        QMessageBox.critical(
+            None,
+            "Database Error",
+            f"ShortBoy could not read its database:\n\n{exc}",
+        )
+        guard.release()
+        sys.exit(1)
     # set app icon for the taskbar (also picked up by PyInstaller as the .exe icon)
     window.setWindowIcon(QIcon("icon.ico"))
 

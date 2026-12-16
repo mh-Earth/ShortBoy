@@ -9,8 +9,7 @@ from PySide6.QtCore    import Property, QEasingCurve, QPropertyAnimation, QRectF
 from PySide6.QtGui     import QColor, QPainter, QPainterPath, QPen
 from PySide6.QtWidgets import QAbstractButton, QSizePolicy
 
-from utils.constants     import CARD_RADIUS, DUR_HOVER
-from utils.theme_manager import get_theme_manager
+from app_support import CARD_RADIUS, DUR_HOVER, get_theme_manager
 
 
 def _lerp(a: QColor, b: QColor, t: float) -> QColor:
@@ -19,6 +18,7 @@ def _lerp(a: QColor, b: QColor, t: float) -> QColor:
         int(a.red()   + (b.red()   - a.red())   * t),
         int(a.green() + (b.green() - a.green()) * t),
         int(a.blue()  + (b.blue()  - a.blue())  * t),
+        int(a.alpha() + (b.alpha() - a.alpha()) * t),
     )
 
 

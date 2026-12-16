@@ -1,0 +1,153 @@
+import json
+import tempfile
+import unittest
+from pathlib import Path
+
+from storage.config_manager import ConfigManager
+from storage.database_manager import DatabaseError, DatabaseManager
+
+
+class DatabaseManagerTests(unittest.TestCase):
+    def setUp(self) -> None:
+        self.temp_dir = tempfile.TemporaryDirectory()
+        self.root = Path(self.temp_dir.name)
+        self.db_path = self.root / "shortboy.db"
+        self.launchers_path = self.root / "launchers.json"
+        self.config_path = self.root / "config.json"
+        self.launchers_path.write_text(json.dumps({
+            "version": 1,
+            "launchers": [{
+                "id": "test-launcher",
+                "label": "Example",
+                "target": "https://example.com",
+                "type": "url",
+                "category": "Web",
+                "position": 0,
+            }],
+        }), encoding="utf-8")
+        self.config_path.write_text(json.dumps({
+            "version": 1,
+            "appearance": {"theme": "glass"},
+            "general": {"categories": ["Web", "Uncategorized"]},
+        }), encoding="utf-8")
+        self.database = DatabaseManager(
+            self.db_path,
+            self.launchers_path,
+            self.config_path,
+        )
+
+    def tearDown(self) -> None:
+        self.temp_dir.cleanup()
+
+    def test_imports_legacy_json_once_and_persists_config(self) -> None:
+        launchers = self.database.load_launchers()
+        self.assertEqual(len(launchers), 1)
+        self.assertEqual(launchers[0]["label"], "Example")
+        self.assertEqual(launchers[0]["category"], "Web")
+
+        config = ConfigManager(self.database)
+        self.assertEqual(config.get("appearance.theme"), "glass")
+        config.set("appearance.tile_size", "large")
+
+        self.launchers_path.write_text(
+            json.dumps({"version": 1, "launchers": []}),
+            encoding="utf-8",
+        )
+        reopened = DatabaseManager(
+            self.db_path,
+            self.launchers_path,
+            self.config_path,
+        )
+        self.assertEqual(len(reopened.load_launchers()), 1)
+        self.assertEqual(
+            ConfigManager(reopened).get("appearance.tile_size"),
+            "large",
+        )
+
+    def test_launcher_crud_and_ordering(self) -> None:
+        database = DatabaseManager(
+            self.root / "crud.db",
+            legacy_launchers_path=None,
+            legacy_config_path=None,
+        )
+        first = database.add_launcher({
+            "label": "First",
+            "target": "first.exe",
+            "type": "app",
+        })
+        second = database.add_launcher({
+            "label": "Second",
+            "target": "https://example.org",
+            "type": "url",
+        })
+        self.assertIsNotNone(first)
+        self.assertIsNotNone(second)
+
+        assert first is not None and second is not None
+        self.assertTrue(database.update_launcher(
+            first["id"], {"label": "Updated"}
+        ))
+        self.assertTrue(database.reorder([second["id"], first["id"]]))
+        self.assertEqual(
+            [entry["label"] for entry in database.load_launchers()],
+            ["Second", "Updated"],
+        )
+        self.assertTrue(database.remove_launcher(second["id"]))
+        self.assertEqual(
+            [entry["label"] for entry in database.load_launchers()],
+            ["Updated"],
+        )
+
+    def test_bulk_category_update_is_atomic(self) -> None:
+        database = DatabaseManager(
+            self.root / "categories.db",
+            legacy_launchers_path=None,
+            legacy_config_path=None,
+        )
+        first = database.add_launcher({
+            "label": "First",
+            "target": "first.exe",
+            "type": "app",
+        })
+        second = database.add_launcher({
+            "label": "Second",
+            "target": "second.exe",
+            "type": "app",
+        })
+        assert first is not None and second is not None
+
+        self.assertTrue(database.update_launcher_categories(
+            [first["id"], second["id"]], "Work"
+        ))
+        self.assertEqual(
+            [entry["category"] for entry in database.load_launchers()],
+            ["Work", "Work"],
+        )
+
+        self.assertFalse(database.update_launcher_categories(
+            [first["id"], "missing-id"], "Personal"
+        ))
+        self.assertEqual(
+            [entry["category"] for entry in database.load_launchers()],
+            ["Work", "Work"],
+        )
+
+    def test_database_read_failures_are_not_reported_as_empty_data(self) -> None:
+        database = DatabaseManager(
+            self.root / "broken.db",
+            legacy_launchers_path=None,
+            legacy_config_path=None,
+        )
+        broken_path = self.root / "not-a-database"
+        broken_path.mkdir()
+        database._path = broken_path
+
+        with self.assertLogs("storage.database_manager", level="ERROR"):
+            with self.assertRaises(DatabaseError):
+                database.load_launchers()
+            with self.assertRaises(DatabaseError):
+                database.load_settings()
+
+
+if __name__ == "__main__":
+    unittest.main()

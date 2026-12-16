@@ -12,7 +12,7 @@ from PySide6.QtCore import (
 from PySide6.QtGui import QColor, QFont, QPainter, QPainterPath, QPen
 from PySide6.QtWidgets import QWidget, QSizePolicy
 
-from utils.constants import (
+from app_support import (
     DUR_TOAST_IN, DUR_TOAST_LIFE,
     ERROR_BG, ERROR_BORDER, ERROR_TEXT,
 )

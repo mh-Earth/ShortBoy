@@ -1,0 +1,67 @@
+{
+  "id": "liquid",
+  "name": "Liquid Glass",
+  "author": "Launcher",
+  "variables": {
+    "button-bg": "#C018263D",
+    "button-bg-hover": "#DB263C5A",
+    "button-bg-press": "#D0101B2E",
+    "button-border": "#B8435A78",
+    "button-text": "#C2D3E7",
+    "button-text-hover": "#F5FAFF",
+    "button-radius": "18",
+
+    "canvas-bg": "#0C1424",
+    "canvas-background": "qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0 #1C2C48, stop:0.48 #0C1424, stop:1 #263350)",
+    "card-bg": "#C018263D",
+    "accent": "#9CCBFF",
+    "accent-hover": "#C1E0FF",
+    "accent-text": "#0A1B33",
+    "accent-dim": "#B2273E60",
+    "glass-window-top": "rgba(38, 59, 91, 230)",
+    "glass-toolbar-top": "rgba(39, 61, 94, 232)",
+    "glass-toolbar-bottom": "rgba(19, 32, 54, 220)",
+    "glass-surface-top": "rgba(45, 67, 97, 230)",
+    "glass-surface-bottom": "rgba(24, 38, 61, 218)",
+    "glass-input-top": "rgba(28, 45, 70, 235)",
+    "glass-input-bottom": "rgba(16, 30, 51, 230)",
+    "glass-menu-top": "rgba(34, 52, 80, 244)",
+    "glass-menu-bottom": "rgba(21, 34, 56, 242)",
+
+    "add-bg": "#B814223A",
+    "add-bg-hover": "#D1203653",
+    "add-border": "#B83A5676",
+
+    "placeholder-bg": "#A80C1424",
+    "placeholder-border": "#A82C405B",
+    "placeholder-plus": "#526D8D",
+
+    "toolbar-bg": "#C015223A",
+    "toolbar-border": "#8C354B68",
+    "toolbar-text": "#A5B9D2",
+    "toolbar-text-hover": "#F1F7FF",
+    "toolbar-btn-hover": "#20334F",
+
+    "text-primary": "#F0F5FC",
+    "text-secondary": "#C0CFE2",
+    "text-muted": "#8FA2BC",
+    "text-disabled": "#63758D",
+
+    "input-bg": "#CE111E33",
+    "input-border": "#C0405875",
+    "input-border-focus": "{{accent}}",
+
+    "menu-bg": "#F0182740",
+    "menu-border": "#B8465F7D",
+    "menu-hover": "#CC2B4261",
+
+    "scrollbar-handle": "#A8435B79",
+    "scrollbar-hover": "#D16482A4",
+
+    "status-bg": "#B815223A",
+    "status-border": "#8C354B68",
+    "status-text": "#A5B9D2",
+
+    "font-family": "Segoe UI, Inter, sans-serif"
+  }
+}

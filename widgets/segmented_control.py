@@ -22,23 +22,13 @@ from PySide6.QtWidgets import (
     QAbstractButton, QHBoxLayout, QSizePolicy, QWidget,
 )
 
-from utils.constants import ACCENT
+from app_support import ACCENT, get_theme_manager
 
 
 # ── Individual segment button ─────────────────────────────────────────────────
 
 class _SegButton(QAbstractButton):
     """A single toggle segment — custom painted, no QSS dependency."""
-
-    # Colours
-    _BG_REST   = QColor("#0D0D18")
-    _BG_HOVER  = QColor("#181825")
-    _BG_ACTIVE = QColor("#20203A")
-    _BD_REST   = QColor("#1E1E30")
-    _BD_ACTIVE = QColor(ACCENT)
-    _TXT_REST  = QColor("#484865")
-    _TXT_HOVER = QColor("#8888B0")
-    _TXT_ACT   = QColor("#A0A4F0")
 
     def __init__(self, label: str, value: str,
                  position: str = "middle",        # "left" | "middle" | "right"
@@ -75,18 +65,33 @@ class _SegButton(QAbstractButton):
             path = QPainterPath()
             path.addRoundedRect(r, 7.0, 7.0)
 
+            theme = get_theme_manager()
             # Background
-            bg = self._BG_ACTIVE if act else (self._BG_HOVER if hvr else self._BG_REST)
+            bg = QColor(theme.get_var("accent-dim", "#23264A")) if act else QColor(
+                theme.get_var(
+                    "button-bg-hover" if hvr else "button-bg",
+                    "#1F1F30" if hvr else "#16161F",
+                )
+            )
             p.fillPath(path, bg)
 
             # Border
-            bd = QColor(self._BD_ACTIVE if act else self._BD_REST)
+            bd = QColor(
+                theme.get_var("accent", ACCENT)
+                if act
+                else theme.get_var("button-border", "#252535")
+            )
             bd.setAlpha(220 if act else 120)
             p.setPen(QPen(bd, 1.2))
             p.drawPath(path)
 
             # Label
-            txt = self._TXT_ACT if act else (self._TXT_HOVER if hvr else self._TXT_REST)
+            txt = QColor(
+                theme.get_var(
+                    "accent" if act else "text-primary" if hvr else "text-secondary",
+                    ACCENT if act else "#E2E2F2" if hvr else "#9898B2",
+                )
+            )
             p.setPen(txt)
             p.setFont(QFont("Segoe UI", 10, QFont.DemiBold if act else QFont.Normal))
             p.drawText(self.rect(), Qt.AlignCenter, self._label)
@@ -118,7 +123,7 @@ class SegmentedControl(QWidget):
 
         lay = QHBoxLayout(self)
         lay.setContentsMargins(0, 0, 0, 0)
-        lay.setSpacing(0)
+        lay.setSpacing(8)
 
         n = len(options)
         for i, (label, value) in enumerate(options):
@@ -134,6 +139,8 @@ class SegmentedControl(QWidget):
         # Select first option by default
         if self._buttons:
             self._buttons[0].setChecked(True)
+
+        get_theme_manager().theme_changed.connect(self._on_theme_changed)
 
     # ── Public API ────────────────────────────────────────────────────────────
 
@@ -162,3 +169,7 @@ class SegmentedControl(QWidget):
         if self._value != clicked.value:
             self._value = clicked.value
             self.value_changed.emit(self._value)
+
+    def _on_theme_changed(self, _theme_id: str) -> None:
+        for button in self._buttons:
+            button.update()

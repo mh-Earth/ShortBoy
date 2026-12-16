@@ -5,6 +5,8 @@ build/
 dist/
 wheels/
 *.egg-info
+data/icons/
+data/shortboy.db*
 
 # Virtual environments
 .venv

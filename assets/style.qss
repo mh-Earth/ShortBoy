@@ -15,8 +15,7 @@ QToolBar#mainToolbar {
     border-bottom: 1px solid {{toolbar-border}};
     padding: 4px 10px;
     spacing: 4px;
-    min-height: 32px;
-    max-height: 32px;
+    min-height: 40px;
 }
 QToolBar#mainToolbar::separator {
     background-color: {{input-border}};
@@ -51,6 +50,7 @@ QStatusBar {
     padding: 0 10px;
     min-height: 26px;
 }
+QStatusBar::item { border: none; }
 QStatusBar QLabel {
     color: {{status-text}};
     font-size: 11px;

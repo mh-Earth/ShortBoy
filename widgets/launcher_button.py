@@ -33,31 +33,34 @@ from PySide6.QtGui import (
 )
 from PySide6.QtWidgets import QAbstractButton, QApplication, QMenu, QSizePolicy
 
-from utils.constants     import BUTTON_ACCENTS, DUR_HOVER
-from utils.theme_manager import get_theme_manager
-from utils.tile_size     import get_config
+from app_support import (
+    BUTTON_ACCENTS, DUR_HOVER, get_config, get_theme_manager,
+)
 
 # ── Per-button accent palette (kept hardcoded — each button's own identity) ───
 
 # ── Context-menu stylesheet ───────────────────────────────────────────────────
 _MENU_QSS = """
 QMenu {
-    background-color: #1C1C28;
-    border: 1px solid #2E2E48;
-    border-radius: 9px;
+    background: qlineargradient(
+        x1: 0, y1: 0, x2: 1, y2: 1,
+        stop: 0 {{menu-bg}}, stop: 1 {{button-bg}}
+    );
+    border: 1px solid {{menu-border}};
+    border-radius: 10px;
     padding: 5px 4px;
 }
 QMenu::item {
     padding: 7px 28px 7px 14px;
     border-radius: 6px;
     font-size: 12px;
-    color: #A0A0C0;
+    color: {{text-secondary}};
     min-width: 130px;
 }
-QMenu::item:selected            { background-color: #26263C; color: #E0E0F8; }
-QMenu::item:disabled            { color: #404055; }
-QMenu::item#deleteAction:selected { background-color: #2E1A1A; color: #E87070; }
-QMenu::separator { height: 1px; background: #28283A; margin: 4px 8px; }
+QMenu::item:selected { background: {{menu-hover}}; color: {{text-primary}}; }
+QMenu::item:disabled { color: {{text-disabled}}; }
+QMenu::item#deleteAction:selected { background-color: #3A2429; color: #FF9B9B; }
+QMenu::separator { height: 1px; background: {{input-border}}; margin: 4px 8px; }
 """
 
 
@@ -108,6 +111,7 @@ class LauncherButton(QAbstractButton):
         cfg = get_config()
         self.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)
         self.setMinimumSize(cfg.tile_abs_min, cfg.tile_abs_min)
+        self.setMaximumHeight(cfg.tile_pref_h)
         self.setCursor(Qt.PointingHandCursor)
         self.setAttribute(Qt.WA_Hover, True)
         self.setAcceptDrops(True)
@@ -172,6 +176,10 @@ class LauncherButton(QAbstractButton):
 
         mime = QMimeData()
         mime.setText(launcher_id)
+        mime.setData(
+            "application/x-shortboy-category",
+            str(self._data.get("category", "Uncategorized")).encode("utf-8"),
+        )
 
         drag = QDrag(self)
         drag.setMimeData(mime)
@@ -190,7 +198,15 @@ class LauncherButton(QAbstractButton):
     # ── Drop target ───────────────────────────────────────────────────────────
 
     def dragEnterEvent(self, e) -> None:
-        if e.mimeData().hasText() and e.mimeData().text() != self._data.get("id"):
+        source_category = bytes(
+            e.mimeData().data("application/x-shortboy-category")
+        ).decode("utf-8", errors="replace")
+        target_category = str(self._data.get("category", "Uncategorized"))
+        if (
+            e.mimeData().hasText()
+            and e.mimeData().text() != self._data.get("id")
+            and source_category.casefold() == target_category.casefold()
+        ):
             e.acceptProposedAction()
             self._is_drop_target = True
             self.update()
@@ -205,7 +221,14 @@ class LauncherButton(QAbstractButton):
     def dropEvent(self, e) -> None:
         self._is_drop_target = False
         self.update()
-        if e.mimeData().hasText():
+        source_category = bytes(
+            e.mimeData().data("application/x-shortboy-category")
+        ).decode("utf-8", errors="replace")
+        target_category = str(self._data.get("category", "Uncategorized"))
+        if (
+            e.mimeData().hasText()
+            and source_category.casefold() == target_category.casefold()
+        ):
             src = e.mimeData().text()
             tgt = self._data.get("id", "")
             if src and tgt and src != tgt:
@@ -218,7 +241,7 @@ class LauncherButton(QAbstractButton):
 
     def contextMenuEvent(self, e) -> None:
         menu = QMenu(self)
-        menu.setStyleSheet(_MENU_QSS)
+        menu.setStyleSheet(get_theme_manager().render_stylesheet(_MENU_QSS))
         act_edit   = menu.addAction("✏   Edit")
         menu.addSeparator()
         act_delete = menu.addAction("🗑   Delete")
@@ -286,9 +309,16 @@ class LauncherButton(QAbstractButton):
             # ── Icon ──────────────────────────────────────────────────────────
             cfg     = get_config()
             label   = self._data.get("label", "")
-            text_h  = int(cfg.label_size * 3.4) if label else 0
+            font    = QFont(tm.get_var("font-family", "Segoe UI"),
+                            cfg.label_size, QFont.Medium)
+            metrics = QFontMetrics(font)
             icon_d  = int(min(w, h) * cfg.icon_ratio)
             icon_d  = max(cfg.tile_abs_min // 2, min(icon_d, cfg.icon_max_px))
+            label_visible = (
+                bool(label)
+                and h >= icon_d + 5 + metrics.height() + 16
+            )
+            text_h  = metrics.height() if label_visible else 0
             icon_y  = rect.top() + max(8, (h - icon_d - text_h) // 2)
             icon_x  = rect.left() + (w - icon_d) // 2
             icon_rf = QRectF(icon_x, icon_y, icon_d, icon_d)
@@ -299,14 +329,17 @@ class LauncherButton(QAbstractButton):
                 self._paint_letter(p, icon_rf, label, t)
 
             # ── Label ─────────────────────────────────────────────────────────
-            if label:
+            if label_visible:
                 p.setPen(_lerp(txt_r, txt_h, t))
-                font = QFont(tm.get_var("font-family", "Segoe UI"),
-                             cfg.label_size, QFont.Medium)
                 p.setFont(font)
-                lbl_rf = QRectF(rect.left() + 4, icon_y + icon_d + 5, w - 8, text_h)
-                p.drawText(lbl_rf, Qt.AlignHCenter | Qt.AlignTop | Qt.TextWordWrap,
-                           self._elide(label, int(w - 8), font, 2))
+                label_width = max(0, int(w - 16))
+                lbl_rf = QRectF(
+                    rect.left() + 8, icon_y + icon_d + 5, label_width, text_h
+                )
+                short_label = metrics.elidedText(
+                    label, Qt.ElideRight, label_width
+                )
+                p.drawText(lbl_rf, Qt.AlignCenter, short_label)
         finally:
             p.end()
 
@@ -332,15 +365,21 @@ class LauncherButton(QAbstractButton):
         p.drawText(rf, Qt.AlignCenter, ch)
 
     def _paint_pixmap(self, p: QPainter, rf: QRectF) -> None:
-        """Pixmap clipped to a circle."""
-        d = int(rf.width())
+        """Draw the original image directly at display resolution, clipped to a circle."""
         clip = QPainterPath(); clip.addEllipse(rf)
         p.save(); p.setClipPath(clip)
-        scaled = self._pixmap.scaled(d, d, Qt.KeepAspectRatio,
-                                     Qt.SmoothTransformation)
-        ox = rf.left() + (d - scaled.width())  / 2
-        oy = rf.top()  + (d - scaled.height()) / 2
-        p.drawPixmap(int(ox), int(oy), scaled)
+        p.setRenderHint(QPainter.SmoothPixmapTransform, True)
+        source = QRectF(self._pixmap.rect())
+        scale = min(rf.width() / source.width(), rf.height() / source.height())
+        draw_width = source.width() * scale
+        draw_height = source.height() * scale
+        target = QRectF(
+            rf.center().x() - draw_width / 2,
+            rf.center().y() - draw_height / 2,
+            draw_width,
+            draw_height,
+        )
+        p.drawPixmap(target, self._pixmap, source)
         p.restore()
 
     # ── Misc helpers ──────────────────────────────────────────────────────────
@@ -351,26 +390,6 @@ class LauncherButton(QAbstractButton):
             return None
         px = QPixmap(str(Path(icon))) if Path(icon).exists() else None
         return px if (px and not px.isNull()) else None
-
-    @staticmethod
-    def _elide(text: str, max_px: int, font: QFont, max_lines: int) -> str:
-        fm = QFontMetrics(font)
-        lines, current = [], ""
-        for word in text.split():
-            test = (current + " " + word).strip()
-            if fm.horizontalAdvance(test) <= max_px:
-                current = test
-            else:
-                if current:
-                    lines.append(current)
-                if len(lines) >= max_lines:
-                    break
-                current = word
-        if current and len(lines) < max_lines:
-            lines.append(current)
-        if lines:
-            lines[-1] = fm.elidedText(lines[-1], Qt.ElideRight, max_px)
-        return "\n".join(lines)
 
     def _animate_to(self, target: float) -> None:
         self._anim.stop()

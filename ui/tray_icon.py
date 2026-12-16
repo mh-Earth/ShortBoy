@@ -8,18 +8,12 @@ Menu layout
   ─────────────────────────────
   [▣] Show Launcher
   ─────────────────────────────
-  [↻] Recent Launchers  ►
-       🌐  GitHub
-       🖥  VS Code
-       (No recent launches)
-  ─────────────────────────────
   [✕] Exit
 
 Signals
 -------
 show_requested    — restore / focus the main window
 quit_requested    — full application exit
-launch_requested  — user clicked a recent item (carries launcher data dict)
 """
 from __future__ import annotations
 
@@ -32,70 +26,73 @@ from PySide6.QtGui   import (
 )
 from PySide6.QtWidgets import QMenu, QSystemTrayIcon, QWidget
 
-from utils.constants import ACCENT, BG_CARD, BORDER_NORMAL
+from app_support import ACCENT, get_theme_manager
 
 log = logging.getLogger(__name__)
 
 # ── Menu stylesheet ────────────────────────────────────────────────────────────
-_MENU_QSS = f"""
-QMenu {{
-    background-color: {BG_CARD};
-    border: 1px solid {BORDER_NORMAL};
+_MENU_QSS = """
+QMenu {
+    background: qlineargradient(
+        x1: 0, y1: 0, x2: 1, y2: 1,
+        stop: 0 {{menu-bg}}, stop: 1 {{button-bg}}
+    );
+    border: 1px solid {{menu-border}};
     border-radius: 10px;
     padding: 5px 4px;
-}}
+}
 /* Standard items */
-QMenu::item {{
+QMenu::item {
     padding: 7px 32px 7px 10px;
     border-radius: 6px;
     font-size: 12px;
     font-family: "Segoe UI", sans-serif;
-    color: #A8A8C8;
+    color: {{text-secondary}};
     min-width: 180px;
-}}
-QMenu::item:selected {{
-    background-color: #252540;
-    color: #E0E0F8;
-}}
-QMenu::item:disabled {{
-    color: #383850;
+}
+QMenu::item:selected {
+    background-color: {{menu-hover}};
+    color: {{text-primary}};
+}
+QMenu::item:disabled {
+    color: {{text-disabled}};
     background-color: transparent;
-}}
+}
 /* App-header item */
-QMenu::item#appHeader {{
+QMenu::item#appHeader {
     font-size: 10px;
     font-weight: 600;
-    color: #404058;
+    color: {{text-muted}};
     letter-spacing: 0.6px;
     padding: 5px 10px 5px 10px;
     min-height: 18px;
-}}
+}
 /* Exit item */
-QMenu::item#exitAction:selected {{
+QMenu::item#exitAction:selected {
     background-color: #2C1616;
     color: #F08080;
-}}
+}
 /* Submenu arrow */
-QMenu::item:has-submenu {{
+QMenu::item:has-submenu {
     padding-right: 22px;
-}}
-QMenu::right-arrow {{
+}
+QMenu::right-arrow {
     width: 7px;
     height: 7px;
     right: 8px;
-}}
+}
 /* Icon column */
-QMenu::icon {{
+QMenu::icon {
     padding-left: 4px;
     width: 14px;
     height: 14px;
-}}
+}
 /* Separators */
-QMenu::separator {{
+QMenu::separator {
     height: 1px;
-    background: #222236;
+    background: {{input-border}};
     margin: 4px 8px;
-}}
+}
 """
 
 # Optional override: drop a 32×32 or 64×64 PNG here
@@ -114,16 +111,16 @@ class TrayIcon(QSystemTrayIcon):
 
     show_requested  : Signal = Signal()
     quit_requested  : Signal = Signal()
-    launch_requested: Signal = Signal(dict)
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(_resolve_icon(), parent)
 
-        self._recent_menu: QMenu | None = None
         self._alive = True                  # guards against post-cleanup calls
+        self._theme_manager = get_theme_manager()
 
         self.setToolTip("ShortBoy")
         self._build_menu()
+        self._theme_manager.theme_changed.connect(self._on_theme_changed)
         self.activated.connect(self._on_activated)
         self.messageClicked.connect(self.show_requested)   # balloon click → show
         self.show()
@@ -132,7 +129,7 @@ class TrayIcon(QSystemTrayIcon):
 
     def _build_menu(self) -> None:
         menu = QMenu()
-        menu.setStyleSheet(_MENU_QSS)
+        menu.setStyleSheet(self._theme_manager.render_stylesheet(_MENU_QSS))
 
         # App header (non-interactive)
         hdr = menu.addAction("SHORTBOY")
@@ -143,18 +140,11 @@ class TrayIcon(QSystemTrayIcon):
 
         # Show Launcher
         act_show = menu.addAction("  Show ShortBoy")
-        act_show.setIcon(_make_icon("#5E6AD2", "grid"))
+        act_show.setIcon(
+            _make_icon(self._theme_manager.get_var("accent", ACCENT), "grid")
+        )
         act_show.setToolTip("Bring ShortBoy to the front")
         act_show.triggered.connect(self._on_show)
-
-        menu.addSeparator()
-
-        # Recent Launchers submenu
-        self._recent_menu = QMenu("  Recent")
-        self._recent_menu.setIcon(_make_icon("#8080B0", "clock"))
-        self._recent_menu.setStyleSheet(_MENU_QSS)
-        self._populate_recent_menu([])
-        menu.addMenu(self._recent_menu)
 
         menu.addSeparator()
 
@@ -167,33 +157,20 @@ class TrayIcon(QSystemTrayIcon):
 
         self.setContextMenu(menu)
 
-    # ── Recent launchers ──────────────────────────────────────────────────────
-
-    def update_recents(self, launchers: list[dict]) -> None:
-        """Rebuild the Recent submenu. Safe to call at any time."""
-        if not self._alive or self._recent_menu is None:
+    def _on_theme_changed(self, _theme_id: str) -> None:
+        menu = self.contextMenu()
+        if menu is None:
             return
-        self._populate_recent_menu(launchers)
-
-    def _populate_recent_menu(self, launchers: list[dict]) -> None:
-        menu = self._recent_menu
-        menu.clear()
-
-        if not launchers:
-            act = menu.addAction("  No recent launches")
-            act.setEnabled(False)
-            return
-
-        for launcher in launchers:
-            label    = launcher.get("label", "?")
-            ltype    = launcher.get("type", "url")
-            icon_chr = "🌐" if ltype == "url" else "🖥"
-            act      = menu.addAction(f"{icon_chr}  {label}")
-            # Capture value in default arg to avoid late-binding bug
-            data = dict(launcher)
-            act.triggered.connect(
-                lambda checked=False, d=data: self.launch_requested.emit(d)
-            )
+        menu.setStyleSheet(self._theme_manager.render_stylesheet(_MENU_QSS))
+        for action in menu.actions():
+            if action.text().strip() == "Show ShortBoy":
+                action.setIcon(
+                    _make_icon(
+                        self._theme_manager.get_var("accent", ACCENT),
+                        "grid",
+                    )
+                )
+                break
 
     # ── Cleanup ───────────────────────────────────────────────────────────────
 

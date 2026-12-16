@@ -11,11 +11,14 @@ organised in a responsive grid. Built with Python and PySide6.
 |---|---|
 | Launcher tiles | Open websites in default browser or run `.exe` / commands |
 | Add / Edit / Delete | Full CRUD via a polished dialog |
+| Website icons | Downloads the largest declared site icon, falling back to `/favicon.ico`, when adding a URL without a custom icon |
+| Categories | Assign launchers, filter from the left sidebar, and manage names in Settings |
 | Drag-and-drop | Reorder tiles — order saved automatically |
-| JSON persistence | Data stored in `data/launchers.json` |
+| Status bar | Shows transient feedback and a compact launcher/category summary |
+| SQLite persistence | Launcher data and app settings stored in `data/shortboy.db` |
 | Auto-expanding grid | Adds rows when all slots are filled |
 | Error toasts | Non-blocking animated notifications on launch failure |
-| Dark theme | Consistent dark UI with accent animations |
+| Themes | Choose Light, Dark, Modern Glass, or Liquid Glass |
 
 ---
 
@@ -49,45 +52,17 @@ python main.py
 ## Project Structure
 
 ```
-launcher/
-│
-├── main.py                    Entry point — hi-DPI, font, fade-in, logging
-│
-├── requirements.txt           pip dependencies (PySide6)
-│
-├── assets/
-│   └── style.qss              Global dark-theme stylesheet
-│
-├── data/                      Created automatically on first run
-│   └── launchers.json         Persisted launcher entries
-│
-├── dialogs/
-│   └── add_button_dialog.py   Add / Edit dialog — type toggle, validation,
-│                              file pickers, returns result_data()
-│
-├── logic/
-│   └── launcher.py            Pure execution engine — URL (webbrowser) and
-│                              app (os.startfile / subprocess) launching;
-│                              returns LaunchResult, never raises
-│
-├── storage/
-│   └── json_manager.py        JSON persistence — atomic writes, corruption
-│                              recovery, CRUD helpers, reorder support
-│
-├── ui/
-│   ├── main_window.py         Top-level window — owns storage, wires all
-│   │                          signals, auto-clearing status bar
-│   └── error_toast.py         Animated floating error notification
-│
-├── utils/
-│   └── constants.py           Design tokens — colours, spacing, durations
-│                              (single source of truth for all widgets)
-│
-└── widgets/
-    ├── add_button_tile.py     Permanent "+ Add Button" CTA tile
-    ├── grid_widget.py         Responsive R×C grid — load, swap, auto-expand
-    ├── launcher_button.py     Launcher tile — hover anim, drag-drop, context menu
-    └── placeholder_tile.py    Empty slot with animated dashed border
+ShortBoy/
+├── main.py              Qt entry point, app bootstrap, single-instance guard
+├── app_support.py       Shared design tokens, themes, tile sizing, QSettings
+├── dialogs/             Add/edit launcher, category, and settings dialogs
+├── logic/launcher.py    URL and application launch execution
+├── storage/             SQLite database and legacy JSON migration
+├── ui/                  Main window, tray icon, and error notifications
+├── widgets/             Launcher tiles, grid, and reusable controls
+├── assets/              Global stylesheet
+├── themes/              Theme metadata and stylesheets
+└── data/                SQLite database, legacy JSON files, and cached icons
 ```
 
 ---
@@ -96,8 +71,9 @@ launcher/
 
 ```
 main.py
+  ├── app_support.py                    ← shared app settings, themes, layout
   └── MainWindow (ui/)
-        ├── JsonManager (storage/)       ← owns persistence
+        ├── DatabaseManager (storage/)   ← owns launcher and settings persistence
         ├── GridWidget  (widgets/)       ← owns layout
         │     ├── LauncherButton ×N      ← drag source + drop target
         │     ├── AddButtonTile  ×1      ← always last filled slot
@@ -121,33 +97,26 @@ AddButtonTile.add_requested      → MainWindow._on_open_add_dialog()
 
 ---
 
-## Data Format
+## Data Storage
 
-`data/launchers.json`:
-
-```json
-{
-  "version": 1,
-  "launchers": [
-    {
-      "id":         "550e8400-e29b-41d4-a716-446655440000",
-      "label":      "GitHub",
-      "target":     "https://github.com",
-      "type":       "url",
-      "icon":       "",
-      "position":   0,
-      "created_at": "2024-01-01T12:00:00",
-      "updated_at": "2024-01-01T12:00:00"
-    }
-  ]
-}
-```
+Launcher records and application configuration are stored in SQLite at
+`data/shortboy.db`. Existing `launchers.json` and `config.json` files are
+imported automatically the first time the database is opened and are left in
+place as recovery copies.
 
 | Field | Values | Notes |
 |---|---|---|
 | `type` | `"url"` \| `"app"` | Determines launch strategy |
-| `icon` | file path or `""` | If empty, initials are auto-generated |
+| `icon` | file path or `""` | URL launchers download the largest declared site icon (or `/favicon.ico`); initials are used if unavailable |
+| `category` | category name | Defaults to `"Uncategorized"` for older entries |
 | `position` | integer | Grid slot order (0-based) |
+
+SQLite is not encrypted by default; the database file is protected only by
+the operating system's file permissions.
+
+Open the category sidebar from the top toolbar to filter launchers by category
+or choose **All**. Manage category names from Settings. Renaming a category
+updates its launchers; removing one moves those launchers to `Uncategorized`.
 
 ---
 

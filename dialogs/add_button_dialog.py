@@ -13,6 +13,7 @@ from PySide6.QtCore import Qt
 from PySide6.QtGui import QKeySequence, QShortcut
 from PySide6.QtWidgets import (
     QDialog,
+    QComboBox,
     QFileDialog,
     QFrame,
     QHBoxLayout,
@@ -23,116 +24,117 @@ from PySide6.QtWidgets import (
     QVBoxLayout,
     QWidget,
 )
+from app_support import get_theme_manager
 
 # ─────────────────────────────────────────────────────────────────────────────
 _QSS = """
 AddButtonDialog {
-    background-color: #12121A;
-    border: 1px solid #2A2A40;
+    background: {{canvas-background}};
+    border: 1px solid {{button-border}};
     border-radius: 12px;
 }
 
 /* Header */
 #dlgHeader {
-    background-color: #16161F;
-    border-bottom: 1px solid #222235;
+    background-color: {{toolbar-bg}};
+    border-bottom: 1px solid {{toolbar-border}};
     border-top-left-radius: 12px;
     border-top-right-radius: 12px;
 }
-#dlgTitle    { font-size: 14px; font-weight: 600; color: #D0D0E8; background: transparent; }
-#dlgSubtitle { font-size: 11px; color: #484862; background: transparent; }
+#dlgTitle    { font-size: 14px; font-weight: 600; color: {{text-primary}}; background: transparent; }
+#dlgSubtitle { font-size: 11px; color: {{text-muted}}; background: transparent; }
 
 /* Field labels */
 #fieldLabel {
     font-size: 10px;
     font-weight: 600;
-    color: #50506E;
+    color: {{text-muted}};
     letter-spacing: 0.8px;
     background: transparent;
 }
 
 /* Type toggle pill */
 #typeToggle {
-    background-color: #0D0D16;
-    border: 1px solid #1E1E32;
+    background-color: {{input-bg}};
+    border: 1px solid {{input-border}};
     border-radius: 9px;
     padding: 3px;
 }
 #toggleBtn {
     background-color: transparent;
-    color: #454568;
+    color: {{text-secondary}};
     border: none;
     border-radius: 6px;
     padding: 5px 0px;
     font-size: 12px;
     font-weight: 500;
 }
-#toggleBtn:hover { color: #7878A0; background-color: #181825; }
+#toggleBtn:hover { color: {{text-primary}}; background-color: {{button-bg-hover}}; }
 #toggleBtn[active="true"] {
-    background-color: #23234A;
-    color: #9EA2F2;
-    border: 1px solid #3A3D72;
+    background-color: {{accent-dim}};
+    color: {{accent}};
+    border: 1px solid {{accent}};
 }
 
 /* Inputs */
 QLineEdit {
-    background-color: #0D0D16;
-    border: 1px solid #1E1E32;
+    background-color: {{input-bg}};
+    border: 1px solid {{input-border}};
     border-radius: 7px;
-    color: #C8C8E0;
+    color: {{text-primary}};
     padding: 0 11px;
     font-size: 12px;
-    selection-background-color: #3D4196;
+    selection-background-color: {{accent}};
 }
-QLineEdit:focus { border-color: #5E6AD2; background-color: #0F0F1A; }
-QLineEdit:hover:!focus { border-color: #2D2D48; }
+QLineEdit:focus { border-color: {{input-border-focus}}; background-color: {{button-bg-press}}; }
+QLineEdit:hover:!focus { border-color: {{placeholder-border}}; }
 QLineEdit[error="true"] { border-color: #B05050; background-color: #160E0E; }
 
 /* Browse buttons */
 #browseBtn {
-    background-color: #181825;
-    color: #58588A;
-    border: 1px solid #252540;
+    background-color: {{button-bg}};
+    color: {{text-secondary}};
+    border: 1px solid {{button-border}};
     border-radius: 7px;
     font-size: 11px;
     padding: 0 10px;
 }
-#browseBtn:hover  { background-color: #20203A; color: #8888B8; border-color: #333358; }
-#browseBtn:pressed { background-color: #101018; }
+#browseBtn:hover  { background-color: {{button-bg-hover}}; color: {{text-primary}}; border-color: {{placeholder-border}}; }
+#browseBtn:pressed { background-color: {{button-bg-press}}; }
 
 /* Error */
 #errorLabel { font-size: 11px; color: #B86060; padding-left: 2px; }
 
 /* Footer */
 #dlgFooter {
-    background-color: #16161F;
-    border-top: 1px solid #222235;
+    background-color: {{toolbar-bg}};
+    border-top: 1px solid {{toolbar-border}};
     border-bottom-left-radius: 12px;
     border-bottom-right-radius: 12px;
 }
 #btnCancel {
-    background-color: #181825;
-    color: #68688A;
-    border: 1px solid #242438;
+    background-color: {{button-bg}};
+    color: {{text-secondary}};
+    border: 1px solid {{button-border}};
     border-radius: 7px;
     padding: 0 20px;
     font-size: 12px;
     font-weight: 500;
 }
-#btnCancel:hover  { background-color: #202038; color: #9090B8; }
-#btnCancel:pressed { background-color: #111120; }
+#btnCancel:hover  { background-color: {{button-bg-hover}}; color: {{text-primary}}; }
+#btnCancel:pressed { background-color: {{button-bg-press}}; }
 #btnAdd {
-    background-color: #383C9A;
-    color: #C8CAFF;
-    border: 1px solid #5660D0;
+    background-color: {{accent}};
+    color: {{accent-text}};
+    border: 1px solid {{accent}};
     border-radius: 7px;
     padding: 0 20px;
     font-size: 12px;
     font-weight: 600;
 }
-#btnAdd:hover   { background-color: #464BB8; color: #E0E2FF; }
-#btnAdd:pressed { background-color: #2E3280; }
-#btnAdd:disabled { background-color: #14141E; color: #303048; border-color: #1C1C2E; }
+#btnAdd:hover   { background-color: {{accent-dim}}; color: {{text-primary}}; }
+#btnAdd:pressed { background-color: {{button-bg-press}}; }
+#btnAdd:disabled { background-color: {{canvas-bg}}; color: {{text-disabled}}; border-color: {{button-border}}; }
 """
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -159,17 +161,21 @@ class AddButtonDialog(QDialog):
         self,
         parent: QWidget | None = None,
         data  : dict | None    = None,   # pass to enter edit mode
+        categories: list[str] | None = None,
+        default_category: str = "Uncategorized",
     ) -> None:
         super().__init__(parent)
         self._edit_mode  = data is not None
         self._edit_data  = dict(data) if data else {}
+        self._categories = categories or ["Uncategorized"]
+        self._default_category = default_category
 
         self.setObjectName("AddButtonDialog")
         self.setWindowTitle("Edit Button" if self._edit_mode else "Add New Button")
         self.setModal(True)
-        self.setFixedSize(460, 476)
+        self.setFixedSize(460, 528)
         self.setWindowFlags(Qt.Dialog | Qt.FramelessWindowHint)
-        self.setStyleSheet(_QSS)
+        self.setStyleSheet(get_theme_manager().render_stylesheet(_QSS))
 
         self._type: str = "url"
         self._result: dict[str, Any] = {}
@@ -193,6 +199,9 @@ class AddButtonDialog(QDialog):
         self._inp_title.setText(data.get("label",  ""))
         self._inp_target.setText(data.get("target", ""))
         self._inp_icon.setText(data.get("icon",   ""))
+        self._category_combo.setCurrentText(
+            data.get("category", "Uncategorized")
+        )
 
     # ── Public ────────────────────────────────────────────────────────────────
 
@@ -245,6 +254,19 @@ class AddButtonDialog(QDialog):
         lay.addWidget(self._lbl("TITLE"))
         self._inp_title = self._inp("e.g.  GitHub, VS Code, YouTube …")
         lay.addWidget(self._inp_title)
+
+        # Category
+        lay.addSpacing(2)
+        lay.addWidget(self._lbl("CATEGORY"))
+        self._category_combo = QComboBox()
+        self._category_combo.setEditable(False)
+        self._category_combo.setFixedHeight(34)
+        self._category_combo.addItems(self._categories)
+        self._category_combo.setCurrentText(self._default_category)
+        self._category_combo.setToolTip(
+            "Choose a category. Manage category names from the main toolbar."
+        )
+        lay.addWidget(self._category_combo)
 
         # Target
         lay.addSpacing(2)
@@ -419,6 +441,11 @@ class AddButtonDialog(QDialog):
         """Strict validation on submit. Returns error string or None."""
         title  = self._inp_title.text().strip()
         target = self._inp_target.text().strip()
+        category = self._category_combo.currentText().strip()
+
+        if category.casefold() == "all":
+            self._category_combo.setFocus()
+            return "'All' is reserved for the category filter."
 
         if not title:
             self._set_error(self._inp_title, True); self._inp_title.setFocus()
@@ -462,8 +489,16 @@ class AddButtonDialog(QDialog):
             "target": self._inp_target.text().strip(),
             "type":   self._type,
             "icon":   self._inp_icon.text().strip(),
+            "category": self._canonical_category(),
         }
         # Preserve id so update_launcher() can find the right entry
         if self._edit_mode and "id" in self._edit_data:
             self._result["id"] = self._edit_data["id"]
         self.accept()
+
+    def _canonical_category(self) -> str:
+        category = self._category_combo.currentText().strip()
+        for existing in self._categories:
+            if existing.casefold() == category.casefold():
+                return existing
+        return category or "Uncategorized"

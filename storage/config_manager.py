@@ -1,45 +1,26 @@
 """
 storage/config_manager.py
 
-Application configuration backed by data/config.json.
+Application configuration backed by the shared SQLite database.
 Deliberately separate from:
-  - JsonManager (launcher button data)
+  - DatabaseManager launcher records
   - SettingsManager (QSettings / OS-level preferences like window geometry)
 
 Features
 --------
 - Dot-notation key access:  get("appearance.tile_size")
 - Deep-merge with defaults so new config keys are always present after upgrade
-- Atomic writes (temp file → os.replace)
-- Corrupt-file backup + clean recovery
-- Schema versioning for future migrations
-
-Schema (data/config.json)
--------------------------
-{
-  "version": 1,
-  "appearance": {
-    "tile_size": "medium"
-  },
-  "general": {}
-}
+- Dot-notation settings are stored as serialized values in SQLite.
 """
 from __future__ import annotations
 
 import copy
-import json
 import logging
-import os
-import shutil
-from datetime import datetime
-from pathlib import Path
 from typing import Any
 
-log = logging.getLogger(__name__)
+from storage.database_manager import DatabaseManager
 
-# ── File location ─────────────────────────────────────────────────────────────
-_HERE      = Path(__file__).parent
-_DATA_FILE = _HERE.parent / "data" / "config.json"
+log = logging.getLogger(__name__)
 
 # ── Schema version ────────────────────────────────────────────────────────────
 SCHEMA_VERSION = 1
@@ -51,7 +32,18 @@ DEFAULTS: dict[str, Any] = {
         "tile_size": "medium",    # "small" | "medium" | "large"
         "theme"    : "dark",      # folder name inside themes/
     },
-    "general": {},
+    "general": {
+        "categories": [
+            "Work",
+            "Development",
+            "Communication",
+            "Media",
+            "Finance",
+            "Utilities",
+            "Personal",
+            "Uncategorized",
+        ],
+    },
 }
 
 
@@ -59,27 +51,22 @@ DEFAULTS: dict[str, Any] = {
 
 class ConfigManager:
     """
-    Persistent JSON application config with dot-notation key access.
-
-    Parameters
-    ----------
-    filepath : path to the JSON config file (defaults to data/config.json)
+    Persistent SQLite application config with dot-notation key access.
 
     Usage
     -----
-        cm = ConfigManager()
+        cm = ConfigManager(database)
         size = cm.get("appearance.tile_size", default="medium")
         cm.set("appearance.tile_size", "large")   # saves immediately
         section = cm.get_section("appearance")     # {"tile_size": "large"}
     """
 
-    def __init__(self, filepath: str | Path = _DATA_FILE) -> None:
-        self._path = Path(filepath).resolve()
-        self._path.parent.mkdir(parents=True, exist_ok=True)
-        file_existed = self._path.exists()
-        self._data   = self._load()
-        if not file_existed:
-            self._save()   # materialise defaults to disk on first run
+    def __init__(self, database: DatabaseManager | None = None) -> None:
+        self._database = database or DatabaseManager()
+        saved = self._database.load_settings()
+        self._data = _deep_merge(DEFAULTS, _unflatten(saved))
+        if not saved:
+            self._save()
 
     # ── Public read API ───────────────────────────────────────────────────────
 
@@ -97,6 +84,38 @@ class ConfigManager:
     def get_section(self, section: str) -> dict[str, Any]:
         """Return a shallow copy of a top-level section dict."""
         return dict(self._data.get(section, {}))
+
+    def get_categories(self) -> list[str]:
+        """Return unique, non-empty category names, always including Uncategorized."""
+        raw = self.get("general.categories", [])
+        categories = []
+        seen = set()
+        if isinstance(raw, list):
+            for value in raw:
+                if not isinstance(value, str):
+                    continue
+                name = value.strip()
+                key = name.casefold()
+                if name and key != "all" and key not in seen:
+                    categories.append(name)
+                    seen.add(key)
+        if "uncategorized" not in seen:
+            categories.append("Uncategorized")
+        return categories
+
+    def set_categories(self, categories: list[str]) -> None:
+        """Persist category names, preserving order and ensuring the fallback exists."""
+        cleaned = []
+        seen = set()
+        for value in categories:
+            name = value.strip()
+            key = name.casefold()
+            if name and key != "all" and key not in seen:
+                cleaned.append(name)
+                seen.add(key)
+        if "uncategorized" not in seen:
+            cleaned.append("Uncategorized")
+        self.set("general.categories", cleaned)
 
     def all_keys(self) -> list[str]:
         """Return all dot-notation keys present in the config."""
@@ -127,60 +146,12 @@ class ConfigManager:
         self._save()
         log.info("Config: reset to defaults")
 
-    # ── IO ────────────────────────────────────────────────────────────────────
-
-    def _load(self) -> dict[str, Any]:
-        """
-        Read the config file.
-
-        - Missing file: return defaults.
-        - Corrupt file: back up, return defaults.
-        - Valid file: deep-merge with DEFAULTS so new keys are always present.
-        """
-        if not self._path.exists():
-            log.info("Config: no file at %s — using defaults", self._path)
-            return copy.deepcopy(DEFAULTS)
-
-        try:
-            raw  = self._path.read_text(encoding="utf-8")
-            data = json.loads(raw)
-            if not isinstance(data, dict):
-                raise ValueError("Config root must be a JSON object")
-            merged = _deep_merge(DEFAULTS, data)
-            log.debug("Config: loaded from %s", self._path)
-            return merged
-
-        except (json.JSONDecodeError, ValueError, UnicodeDecodeError) as exc:
-            log.error("Config: corrupt file %s — %s", self._path, exc)
-            self._backup_corrupt()
-            return copy.deepcopy(DEFAULTS)
-
-        except OSError as exc:
-            log.error("Config: cannot read %s — %s", self._path, exc)
-            return copy.deepcopy(DEFAULTS)
+    # ── Persistence ───────────────────────────────────────────────────────────
 
     def _save(self) -> None:
-        """Atomically write current config to disk."""
-        tmp = self._path.with_suffix(".tmp")
-        try:
-            tmp.write_text(
-                json.dumps(self._data, indent=2, ensure_ascii=False),
-                encoding="utf-8",
-            )
-            os.replace(tmp, self._path)
-        except OSError as exc:
-            log.error("Config: write failed — %s", exc)
-            tmp.unlink(missing_ok=True)
-
-    def _backup_corrupt(self) -> None:
-        ts  = datetime.now().strftime("%Y%m%d_%H%M%S")
-        dst = self._path.parent / f"{self._path.stem}.CORRUPT.{ts}.json"
-        try:
-            shutil.copy2(self._path, dst)
-            self._path.unlink()
-            log.info("Config: corrupt file backed up to %s", dst)
-        except OSError:
-            pass
+        """Persist current config values in SQLite."""
+        if not self._database.save_settings(self._data):
+            log.error("Config: database write failed")
 
 
 # ── Internal helpers ──────────────────────────────────────────────────────────
@@ -226,3 +197,10 @@ def _flatten(d: dict, prefix: str = "") -> list[str]:
         else:
             keys.append(full)
     return keys
+
+
+def _unflatten(values: dict[str, Any]) -> dict[str, Any]:
+    result: dict[str, Any] = {}
+    for key, value in values.items():
+        _set_nested(result, key.split("."), value)
+    return result

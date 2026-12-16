@@ -1,6 +1,6 @@
 {
   "id": "dark",
-  "name": "Default Dark",
+  "name": "Dark",
   "author": "Launcher",
   "variables": {
     "button-bg"           : "#16161F",
@@ -14,6 +14,7 @@
     "canvas-bg"           : "#0F0F13",
     "card-bg"             : "#16161F",
     "accent"              : "#5E6AD2",
+    "accent-text": "#FFFFFF",
     "accent-dim"          : "#23264A",
 
     "add-bg"              : "#14141E",

@@ -7,12 +7,15 @@ from __future__ import annotations
 from PySide6.QtCore import (
     Property, QEasingCurve, QPropertyAnimation, QRectF, QSize, Qt, Signal,
 )
-from PySide6.QtGui  import QColor, QFont, QLinearGradient, QPainter, QPainterPath, QPen
+from PySide6.QtGui  import (
+    QColor, QFont, QFontMetrics, QLinearGradient, QPainter, QPainterPath, QPen,
+)
 from PySide6.QtWidgets import QAbstractButton, QSizePolicy
 
-from utils.constants  import ACCENT, ACCENT_DIM, BG_CARD, BG_HOVER, BG_PRESS, BORDER_FAINT, CARD_RADIUS, DUR_HOVER
-from utils.tile_size  import get_config
-from utils.theme_manager import get_theme_manager
+from app_support import (
+    ACCENT, ACCENT_DIM, BG_CARD, BG_HOVER, BG_PRESS, BORDER_FAINT,
+    CARD_RADIUS, DUR_HOVER, get_config, get_theme_manager,
+)
 
 _BG_REST  = QColor(BG_CARD)
 _BG_HVR   = QColor(BG_HOVER)
@@ -21,8 +24,6 @@ _BD_REST  = QColor(BORDER_FAINT)
 _BD_HVR   = QColor(ACCENT)
 _ACCENT   = QColor(ACCENT)
 _ACC_DIM  = QColor(ACCENT_DIM)
-_LBL_REST = QColor("#404060")
-_LBL_HVR  = QColor("#9DA0E8")
 
 
 def _lerp(a: QColor, b: QColor, t: float) -> QColor:
@@ -53,8 +54,10 @@ class AddButtonTile(QAbstractButton):
         self._anim.setDuration(DUR_HOVER)
         self._anim.setEasingCurve(QEasingCurve.OutCubic)
 
+        cfg = get_config()
         self.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)
-        self.setMinimumSize(80, 80)
+        self.setMinimumSize(cfg.tile_abs_min, cfg.tile_abs_min)
+        self.setMaximumHeight(cfg.tile_pref_h)
         self.setCursor(Qt.PointingHandCursor)
         self.setAttribute(Qt.WA_Hover, True)
         self.setToolTip("Add a new launcher button  (Ctrl+N)")
@@ -119,12 +122,19 @@ class AddButtonTile(QAbstractButton):
 
             # ── '+' icon ──────────────────────────────────────────────────────
             cfg     = get_config()
-            label_h = int(cfg.label_size * 2.4)
+            font = QFont(tm.get_var("font-family", "Segoe UI"),
+                         cfg.label_size, QFont.Medium)
+            metrics = QFontMetrics(font)
             cx = rect.left() + w / 2
-            cy = rect.top() + (h - label_h) / 2 - 2
-            d  = max(float(cfg.tile_abs_min // 2),
-                     min(min(w, h) * cfg.icon_ratio, float(cfg.icon_max_px)))
-            cr = QRectF(cx - d / 2, cy - d / 2, d, d)
+            d = int(min(w, h) * cfg.icon_ratio)
+            d = max(cfg.tile_abs_min // 2, min(d, cfg.icon_max_px))
+            label_visible = (
+                h >= d + 5 + metrics.height() + 16
+            )
+            label_h = metrics.height() if label_visible else 0
+            icon_y = rect.top() + max(8, (h - d - label_h) // 2)
+            cy = icon_y + d / 2
+            cr = QRectF(cx - d / 2, icon_y, d, d)
 
             cbg = QColor(accent); cbg.setAlpha(int(45 + 55 * t))
             p.setPen(Qt.NoPen); p.setBrush(cbg)
@@ -142,11 +152,17 @@ class AddButtonTile(QAbstractButton):
             p.drawLine(int(cx), int(cy - arm), int(cx), int(cy + arm))
 
             # ── Label ─────────────────────────────────────────────────────────
-            p.setPen(_lerp(_LBL_REST, _LBL_HVR, t))
-            p.setFont(QFont(tm.get_var("font-family", "Segoe UI"),
-                            cfg.label_size, QFont.Medium))
-            lbl = QRectF(rect.left(), rect.bottom() - label_h - 5, w, label_h)
-            p.drawText(lbl, Qt.AlignHCenter | Qt.AlignVCenter, "Add Button")
+            p.setPen(_lerp(
+                tm.get_color("text-muted"),
+                tm.get_color("text-secondary"),
+                t,
+            ))
+            if label_visible:
+                p.setFont(font)
+                lbl = QRectF(
+                    rect.left() + 8, icon_y + d + 5, w - 16, label_h
+                )
+                p.drawText(lbl, Qt.AlignCenter, "Add Button")
         finally:
             p.end()
 
