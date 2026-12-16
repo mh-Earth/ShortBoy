@@ -22,6 +22,11 @@ class AddExistingTile(QAbstractButton):
         self.setToolTip("Move an existing launcher into this category")
         self.clicked.connect(self.existing_requested)
         self._hovered = False
+        self._show_label = True
+
+    def set_label_visible(self, visible: bool) -> None:
+        self._show_label = visible
+        self.update()
 
     def enterEvent(self, event) -> None:
         self._hovered = True
@@ -63,7 +68,10 @@ class AddExistingTile(QAbstractButton):
             metrics = QFontMetrics(font)
             diameter = int(min(width, height) * cfg.icon_ratio)
             diameter = max(cfg.tile_abs_min // 2, min(diameter, cfg.icon_max_px))
-            label_visible = height >= diameter + 5 + metrics.height() + 16
+            label_visible = (
+                self._show_label
+                and height >= diameter + 5 + metrics.height() + 16
+            )
             label_height = metrics.height() if label_visible else 0
             icon_y = rect.top() + max(
                 8, (height - diameter - label_height) // 2

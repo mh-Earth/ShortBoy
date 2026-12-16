@@ -44,6 +44,7 @@ class GridWidget(QWidget):
         self._add_tile: AddButtonTile | None = None
         self._existing_tile: AddExistingTile | None = None
         self._show_add_existing = False
+        self._show_launcher_labels = True
         self._last_cols: int = 0
 
         self._layout = QGridLayout(self)
@@ -80,6 +81,15 @@ class GridWidget(QWidget):
         self._rebuild_widgets(launchers)
         self._relayout()
 
+    def set_launcher_labels_visible(self, visible: bool) -> None:
+        self._show_launcher_labels = visible
+        for button in self._buttons:
+            button.set_label_visible(visible)
+        if self._add_tile is not None:
+            self._add_tile.set_label_visible(visible)
+        if self._existing_tile is not None:
+            self._existing_tile.set_label_visible(visible)
+
     def tile_at(self, row: int, col: int) -> QWidget | None:
         item = self._layout.itemAtPosition(row, col)
         return item.widget() if (item and item.widget()) else None
@@ -112,6 +122,7 @@ class GridWidget(QWidget):
         ordered = sorted(launchers, key=lambda e: e.get("position", 0))
         for data in ordered:
             btn = LauncherButton(data, parent=self)
+            btn.set_label_visible(self._show_launcher_labels)
             btn.launch_requested.connect(self.launch_requested)
             btn.edit_requested.connect(self.edit_requested)
             btn.delete_requested.connect(self.delete_requested)
@@ -120,9 +131,13 @@ class GridWidget(QWidget):
             self._buttons.append(btn)
 
         self._add_tile = AddButtonTile(parent=self)
+        self._add_tile.set_label_visible(self._show_launcher_labels)
         self._add_tile.add_requested.connect(self.add_requested)
         if self._show_add_existing:
             self._existing_tile = AddExistingTile(parent=self)
+            self._existing_tile.set_label_visible(
+                self._show_launcher_labels
+            )
             self._existing_tile.existing_requested.connect(
                 self.add_existing_requested
             )

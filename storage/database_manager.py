@@ -3,12 +3,15 @@ from __future__ import annotations
 
 import json
 import logging
+import shutil
 import sqlite3
 import uuid
-from contextlib import contextmanager
+from contextlib import closing, contextmanager
 from datetime import datetime
 from pathlib import Path
 from typing import Any, Iterator
+
+from storage.app_paths import user_data_dir
 
 log = logging.getLogger(__name__)
 
@@ -17,12 +20,14 @@ class DatabaseError(sqlite3.DatabaseError):
     """Raised when persisted launcher or setting data cannot be read."""
 
 
-_DATA_DIR = Path(__file__).parent.parent / "data"
-_DB_FILE = _DATA_DIR / "shortboy.db"
-_LEGACY_LAUNCHERS = _DATA_DIR / "launchers.json"
-_LEGACY_CONFIG = _DATA_DIR / "config.json"
+_LEGACY_DATA_DIR = Path(__file__).parent.parent / "data"
+_LEGACY_DB_FILE = _LEGACY_DATA_DIR / "shortboy.db"
+_LEGACY_LAUNCHERS = _LEGACY_DATA_DIR / "launchers.json"
+_LEGACY_CONFIG = _LEGACY_DATA_DIR / "config.json"
 _REQUIRED_FIELDS = {"label", "target", "type"}
 _VALID_TYPES = {"url", "app"}
+_BACKUP_FORMAT = "shortboy-json-backup"
+_BACKUP_VERSION = 1
 
 
 class DatabaseManager:
@@ -30,19 +35,26 @@ class DatabaseManager:
 
     def __init__(
         self,
-        db_path: str | Path = _DB_FILE,
+        db_path: str | Path | None = None,
         legacy_launchers_path: str | Path | None = _LEGACY_LAUNCHERS,
         legacy_config_path: str | Path | None = _LEGACY_CONFIG,
     ) -> None:
-        self._path = Path(db_path).resolve()
+        use_user_data_dir = db_path is None
+        self._path = Path(
+            db_path if db_path is not None else user_data_dir() / "shortboy.db"
+        ).resolve()
         try:
             self._path.parent.mkdir(parents=True, exist_ok=True)
         except OSError as exc:
             raise DatabaseError(
                 f"Could not create database directory {self._path.parent}: {exc}"
             ) from exc
+        if use_user_data_dir:
+            _copy_legacy_database(_LEGACY_DB_FILE, self._path)
         self._initialize()
         self._migrate_legacy_json(legacy_launchers_path, legacy_config_path)
+        if use_user_data_dir:
+            self._migrate_legacy_icons(_LEGACY_DATA_DIR / "icons")
 
     @contextmanager
     def _connection(self) -> Iterator[sqlite3.Connection]:
@@ -189,6 +201,134 @@ class DatabaseManager:
         except DatabaseError:
             log.exception("Could not load launcher records from %s", self._path)
             raise
+
+    def export_backup(self) -> dict[str, Any]:
+        return {
+            "format": _BACKUP_FORMAT,
+            "version": _BACKUP_VERSION,
+            "launchers": self.load_launchers(),
+            "settings": self.load_settings(),
+        }
+
+    def import_backup(self, backup: Any) -> None:
+        if (
+            not isinstance(backup, dict)
+            or backup.get("format") != _BACKUP_FORMAT
+            or type(backup.get("version")) is not int
+            or backup.get("version") != _BACKUP_VERSION
+        ):
+            raise ValueError("This is not a supported ShortBoy JSON backup.")
+
+        launchers = backup.get("launchers")
+        settings = backup.get("settings")
+        if not isinstance(launchers, list) or not isinstance(settings, dict):
+            raise ValueError("The backup must contain launchers and settings.")
+        if not all(isinstance(key, str) and key for key in settings):
+            raise ValueError("Backup setting names must be non-empty strings.")
+
+        cleaned: list[dict[str, Any]] = []
+        seen_ids: set[str] = set()
+        for index, launcher in enumerate(launchers):
+            if not _is_valid(launcher):
+                raise ValueError(f"Launcher {index + 1} is invalid.")
+            entry = _normalise_launcher(launcher, index)
+            if entry["id"] in seen_ids:
+                raise ValueError(f"Duplicate launcher id: {entry['id']}")
+            seen_ids.add(entry["id"])
+            cleaned.append(entry)
+
+        flattened_settings = _flatten_settings(settings)
+        if {"appearance", "general"} & flattened_settings.keys():
+            raise ValueError("Backup settings contain an invalid section.")
+        if (
+            "appearance.theme" in flattened_settings
+            and not isinstance(flattened_settings["appearance.theme"], str)
+        ):
+            raise ValueError("The backup theme must be a string.")
+        if "appearance.tile_size" in flattened_settings:
+            tile_size = flattened_settings["appearance.tile_size"]
+            if (
+                not isinstance(tile_size, str)
+                or tile_size not in {"small", "medium", "large"}
+            ):
+                raise ValueError("The backup tile size is invalid.")
+        if (
+            "appearance.show_launcher_labels" in flattened_settings
+            and type(flattened_settings["appearance.show_launcher_labels"])
+            is not bool
+        ):
+            raise ValueError("The launcher-label setting must be a boolean.")
+        if (
+            "general.categories" in flattened_settings
+            and (
+                not isinstance(flattened_settings["general.categories"], list)
+                or not all(
+                    isinstance(name, str)
+                    for name in flattened_settings["general.categories"]
+                )
+            )
+        ):
+            raise ValueError("The backup categories are invalid.")
+
+        try:
+            setting_items = [
+                (key, json.dumps(value, ensure_ascii=False))
+                for key, value in flattened_settings.items()
+            ]
+        except (TypeError, ValueError) as exc:
+            raise ValueError("Backup settings contain unsupported values.") from exc
+
+        with self._connection() as conn:
+            conn.execute("DELETE FROM launchers")
+            conn.executemany("""
+                INSERT INTO launchers
+                    (id, label, target, type, icon, category, position, created_at, updated_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """, [_launcher_values(entry) for entry in cleaned])
+            conn.execute("DELETE FROM app_settings")
+            conn.executemany(
+                "INSERT INTO app_settings(key, value) VALUES (?, ?)",
+                setting_items,
+            )
+        log.info("Imported %d launcher records from backup", len(cleaned))
+
+    def _migrate_legacy_icons(self, legacy_icon_dir: Path) -> None:
+        source = legacy_icon_dir.resolve()
+        if not source.is_dir():
+            return
+        destination = (self._path.parent / "icons").resolve()
+        if source == destination:
+            return
+
+        try:
+            for icon in source.rglob("*"):
+                if not icon.is_file():
+                    continue
+                copied_icon = destination / icon.relative_to(source)
+                copied_icon.parent.mkdir(parents=True, exist_ok=True)
+                if not copied_icon.exists():
+                    shutil.copy2(icon, copied_icon)
+
+            with self._connection() as conn:
+                rows = conn.execute(
+                    "SELECT id, icon FROM launchers WHERE icon != ''"
+                ).fetchall()
+                for row in rows:
+                    try:
+                        relative_path = Path(row["icon"]).resolve().relative_to(source)
+                    except (OSError, ValueError):
+                        continue
+                    new_path = destination / relative_path
+                    if new_path.is_file():
+                        conn.execute(
+                            "UPDATE launchers SET icon = ? WHERE id = ?",
+                            (str(new_path), row["id"]),
+                        )
+        except OSError as exc:
+            log.exception("Could not migrate cached icons from %s", source)
+            raise DatabaseError(
+                f"Could not migrate cached icons from {source}: {exc}"
+            ) from exc
 
     def save_launchers(self, launchers: list[dict[str, Any]]) -> bool:
         cleaned: list[dict[str, Any]] = []
@@ -418,6 +558,32 @@ def _is_valid(entry: Any) -> bool:
         and all(str(entry.get(field, "")).strip() for field in _REQUIRED_FIELDS)
         and entry.get("type") in _VALID_TYPES
     )
+
+
+def _copy_legacy_database(source: Path, destination: Path) -> None:
+    if (
+        source.resolve() == destination.resolve()
+        or destination.exists()
+        or not source.is_file()
+    ):
+        return
+
+    temporary = destination.with_name(f"{destination.name}.migrating")
+    try:
+        with closing(sqlite3.connect(source)) as old_db:
+            with closing(sqlite3.connect(temporary)) as new_db:
+                old_db.backup(new_db)
+                new_db.commit()
+        temporary.replace(destination)
+        log.info("Migrated database from %s to %s", source, destination)
+    except (OSError, sqlite3.Error) as exc:
+        try:
+            temporary.unlink(missing_ok=True)
+        except OSError:
+            log.exception("Could not remove incomplete database migration file")
+        raise DatabaseError(
+            f"Could not migrate database from {source}: {exc}"
+        ) from exc
 
 
 def _normalise_launcher(

@@ -14,8 +14,10 @@ organised in a responsive grid. Built with Python and PySide6.
 | Website icons | Downloads the largest declared site icon (or `/favicon.ico`) when adding a URL without a custom icon; refresh from the edit dialog or launcher context menu |
 | Categories | Assign launchers, filter from the left sidebar, and manage names in Settings |
 | Drag-and-drop | Reorder tiles, including across categories in All view — order saved automatically |
+| Launcher names | Show or hide tile labels in Appearance settings |
+| Data backup | Export and restore launchers and app settings with JSON from General settings |
 | Status bar | Shows transient feedback and a compact launcher/category summary |
-| SQLite persistence | Launcher data and app settings stored in `data/shortboy.db` |
+| SQLite persistence | Launcher data and app settings stored in the per-user app-data folder |
 | Auto-expanding grid | Adds rows when all slots are filled |
 | Error dialogs | Standard Windows-style dialogs for errors |
 | Themes | Choose Light, Dark, Modern Glass, or Liquid Glass |
@@ -99,10 +101,14 @@ AddButtonTile.add_requested      → MainWindow._on_open_add_dialog()
 
 ## Data Storage
 
-Launcher records and application configuration are stored in SQLite at
-`data/shortboy.db`. Existing `launchers.json` and `config.json` files are
-imported automatically the first time the database is opened and are left in
-place as recovery copies.
+Launcher records and application configuration are stored in
+`shortboy.db` inside the per-user application data folder. On Windows this is
+`%LOCALAPPDATA%\ShortBoy`; on macOS it is
+`~/Library/Application Support/ShortBoy`; on Linux it is
+`$XDG_DATA_HOME/shortboy` (or `~/.local/share/shortboy`). Data from the previous
+in-install location is migrated on first launch. Legacy `launchers.json` and
+`config.json` files are imported automatically and left in place as recovery
+copies.
 
 | Field | Values | Notes |
 |---|---|---|

@@ -4,19 +4,19 @@ from __future__ import annotations
 import hashlib
 import logging
 from html.parser import HTMLParser
-from pathlib import Path
 from urllib.error import URLError
 from urllib.parse import urljoin, urlsplit, urlunsplit
 from urllib.request import Request, urlopen
 
 from PySide6.QtGui import QImage
 
+from storage.app_paths import user_data_dir
+
 log = logging.getLogger(__name__)
 
 _MAX_ICON_BYTES = 2 * 1024 * 1024
 _MAX_PAGE_BYTES = 1024 * 1024
 _REQUEST_TIMEOUT_SECONDS = 3
-_ICON_DIR = Path(__file__).parent.parent / "data" / "icons"
 
 
 class _IconLinkParser(HTMLParser):
@@ -119,14 +119,15 @@ def download_favicon(target: str) -> str | None:
         log.warning("Website did not provide a usable icon: %s", target)
         return None
 
-    icon_path = _ICON_DIR / f"{hashlib.sha256(target.encode('utf-8')).hexdigest()}.png"
+    icon_dir = user_data_dir() / "icons"
+    icon_path = icon_dir / f"{hashlib.sha256(target.encode('utf-8')).hexdigest()}.png"
     try:
-        _ICON_DIR.mkdir(parents=True, exist_ok=True)
+        icon_dir.mkdir(parents=True, exist_ok=True)
         if not image.save(str(icon_path), "PNG"):
             log.error("Could not save downloaded favicon to %s", icon_path)
             return None
     except OSError as exc:
-        log.error("Could not cache downloaded favicon at %s: %s", icon_path, exc)
+        log.error("Could not cache downloaded favicon at %s: %s", icon_dir, exc)
         return None
 
     log.info(

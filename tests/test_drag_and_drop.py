@@ -85,6 +85,32 @@ class DragAndDropTests(unittest.TestCase):
         self.assertTrue(event.ignored)
         grid.close()
 
+    def test_launcher_label_visibility_survives_grid_rebuilds(self) -> None:
+        grid = GridWidget()
+        launcher = {
+            "id": "launcher",
+            "label": "Launcher",
+            "target": "launcher.exe",
+            "type": "app",
+        }
+
+        grid.load_buttons([launcher], show_add_existing=True)
+        grid.set_launcher_labels_visible(False)
+        self.assertFalse(grid._buttons[0]._show_label)
+        self.assertFalse(grid._add_tile._show_label)
+        self.assertFalse(grid._existing_tile._show_label)
+
+        grid.load_buttons([launcher], show_add_existing=True)
+        self.assertFalse(grid._buttons[0]._show_label)
+        self.assertFalse(grid._add_tile._show_label)
+        self.assertFalse(grid._existing_tile._show_label)
+
+        grid.set_launcher_labels_visible(True)
+        self.assertTrue(grid._buttons[0]._show_label)
+        self.assertTrue(grid._add_tile._show_label)
+        self.assertTrue(grid._existing_tile._show_label)
+        grid.close()
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -22,6 +22,7 @@ from PySide6.QtWidgets import (
 )
 
 from app_support import get_theme_manager
+from dialogs.window_drag import enable_window_drag
 
 
 _QSS = """
@@ -139,6 +140,7 @@ class ExistingLauncherDialog(QDialog):
         root.setSpacing(0)
 
         header = QFrame()
+        self._window_drag = enable_window_drag(self, header)
         header_layout = QVBoxLayout(header)
         header_layout.setContentsMargins(22, 18, 22, 12)
         header_layout.setSpacing(5)

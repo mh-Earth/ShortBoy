@@ -90,6 +90,7 @@ class MainWindow(QMainWindow):
         self._settings = SettingsManager()           # OS-level (window geometry etc.)
         self._config   = ConfigManager(self._storage)
         self._settings_dlg: SettingsDialog | None = None
+        self._theme_change_connected = False
         self._category_filter = "All"
         self._all_launchers: list[dict] = []
         self._storage_available = False
@@ -122,7 +123,7 @@ class MainWindow(QMainWindow):
         saved = self._config.get("appearance.tile_size", TileSize.MEDIUM.value)
         try:
             size = TileSize(saved)
-        except ValueError:
+        except (TypeError, ValueError):
             size = TileSize.MEDIUM
         set_size(size)
 
@@ -132,11 +133,13 @@ class MainWindow(QMainWindow):
         theme_id = self._config.get("appearance.theme", "dark")
         tm = get_theme_manager()
         available_ids = {theme["id"] for theme in tm.available_themes()}
-        if theme_id not in available_ids:
+        if not isinstance(theme_id, str) or theme_id not in available_ids:
             theme_id = "dark"
             self._config.set("appearance.theme", theme_id)
         tm.load_theme(theme_id, QApplication.instance())
-        tm.theme_changed.connect(self._on_theme_changed)
+        if not self._theme_change_connected:
+            tm.theme_changed.connect(self._on_theme_changed)
+            self._theme_change_connected = True
 
     def _on_theme_changed(self, theme_id: str) -> None:
         """Repaint all custom-painted tiles after a theme switch."""
@@ -265,6 +268,23 @@ class MainWindow(QMainWindow):
             # just repaint tiles and update status.
             for tile in self._grid.all_tiles():
                 tile.update()
+
+        elif key == "appearance.show_launcher_labels":
+            if not isinstance(value, bool):
+                log.error("Ignoring invalid launcher-label visibility setting.")
+                return
+            self._grid.set_launcher_labels_visible(value)
+
+        elif key == "general.data_imported":
+            self._init_tile_size()
+            self._init_theme()
+            if hasattr(self, "_size_combo"):
+                from app_support import CONFIGS, get_size
+                self._size_combo.blockSignals(True)
+                self._size_combo.setCurrentText(CONFIGS[get_size()].name)
+                self._size_combo.blockSignals(False)
+            if self._load_from_storage():
+                self.set_status("Data imported.")
 
         elif key == "general.categories":
             if (
@@ -407,9 +427,11 @@ class MainWindow(QMainWindow):
                 color: {primary};
             }}
         """)
-        self._status_label.setStyleSheet(f"color: {secondary};")
+        self._status_label.setStyleSheet(
+            f"color: {secondary}; padding-left: 8px;"
+        )
         self._summary_info.setStyleSheet(
-            f"color: {secondary}; font-size: 11px; padding: 0 8px;"
+            f"color: {secondary}; font-size: 11px; padding: 0 0 0 8px;"
         )
 
     def _on_toggle_category_sidebar(self, visible: bool) -> None:
@@ -525,6 +547,11 @@ class MainWindow(QMainWindow):
             launchers,
             show_add_existing=self._category_filter.casefold() != "all",
         )
+        show_labels = self._config.get("appearance.show_launcher_labels", True)
+        if not isinstance(show_labels, bool):
+            log.warning("Invalid launcher-label visibility setting; using default.")
+            show_labels = True
+        self._grid.set_launcher_labels_visible(show_labels)
         self._refresh_statusbar()
 
         n = len(launchers)
@@ -931,6 +958,7 @@ class MainWindow(QMainWindow):
             QPushButton, QVBoxLayout,
         )
         from app_support import get_theme_manager
+        from dialogs.window_drag import enable_window_drag
 
         theme = get_theme_manager()
         canvas = theme.get_var(
@@ -977,6 +1005,12 @@ class MainWindow(QMainWindow):
 
         ttl = QLabel("Delete launcher?")
         ttl.setObjectName("ttl")
+        title_bar = QFrame()
+        title_layout = QHBoxLayout(title_bar)
+        title_layout.setContentsMargins(0, 0, 0, 0)
+        title_layout.addWidget(ttl)
+        title_layout.addStretch()
+        self._delete_dialog_drag = enable_window_drag(dlg, title_bar)
 
         body = QLabel(
             f"<b>{label}</b> will be permanently removed.<br>"
@@ -996,7 +1030,7 @@ class MainWindow(QMainWindow):
         row.addWidget(keep)
         row.addWidget(dele)
 
-        root.addWidget(ttl)
+        root.addWidget(title_bar)
         root.addWidget(body)
         root.addLayout(row)
 

@@ -2,6 +2,7 @@ import json
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 from storage.config_manager import ConfigManager
 from storage.database_manager import DatabaseError, DatabaseManager
@@ -179,6 +180,112 @@ class DatabaseManagerTests(unittest.TestCase):
                 database.load_launchers()
             with self.assertRaises(DatabaseError):
                 database.load_settings()
+
+    def test_json_backup_replaces_launchers_and_settings(self) -> None:
+        source = DatabaseManager(
+            self.root / "backup-source.db",
+            legacy_launchers_path=None,
+            legacy_config_path=None,
+        )
+        source.add_launcher({
+            "id": "backup-launcher",
+            "label": "Backed up",
+            "target": "backup.exe",
+            "type": "app",
+        })
+        self.assertTrue(source.save_settings({
+            "appearance": {"show_launcher_labels": False},
+        }))
+
+        self.database.import_backup(source.export_backup())
+
+        self.assertEqual(
+            [entry["label"] for entry in self.database.load_launchers()],
+            ["Backed up"],
+        )
+        self.assertEqual(
+            self.database.load_settings()["appearance.show_launcher_labels"],
+            False,
+        )
+
+    def test_invalid_backup_does_not_replace_existing_data(self) -> None:
+        before = self.database.export_backup()
+        invalid_backup = {
+            "format": "shortboy-json-backup",
+            "version": 1,
+            "launchers": [
+                {
+                    "id": "duplicate",
+                    "label": "First",
+                    "target": "first.exe",
+                    "type": "app",
+                },
+                {
+                    "id": "duplicate",
+                    "label": "Second",
+                    "target": "second.exe",
+                    "type": "app",
+                },
+            ],
+            "settings": {},
+        }
+
+        with self.assertRaises(ValueError):
+            self.database.import_backup(invalid_backup)
+
+        self.assertEqual(self.database.export_backup(), before)
+
+    def test_invalid_backup_settings_do_not_replace_existing_data(self) -> None:
+        before = self.database.export_backup()
+        invalid_backup = {
+            "format": "shortboy-json-backup",
+            "version": 1,
+            "launchers": [],
+            "settings": {"appearance": {"tile_size": []}},
+        }
+
+        with self.assertRaises(ValueError):
+            self.database.import_backup(invalid_backup)
+
+        self.assertEqual(self.database.export_backup(), before)
+
+    def test_default_database_migrates_legacy_database_and_icons(self) -> None:
+        legacy_dir = self.root / "legacy"
+        legacy_icons = legacy_dir / "icons"
+        legacy_icons.mkdir(parents=True)
+        old_icon = legacy_icons / "app.png"
+        old_icon.write_bytes(b"legacy icon")
+        old_database_path = legacy_dir / "shortboy.db"
+        legacy_database = DatabaseManager(
+            old_database_path,
+            legacy_launchers_path=None,
+            legacy_config_path=None,
+        )
+        legacy_database.add_launcher({
+            "id": "legacy-app",
+            "label": "Legacy app",
+            "target": "legacy.exe",
+            "type": "app",
+            "icon": str(old_icon),
+        })
+        user_data = self.root / "user-data"
+
+        with (
+            patch("storage.database_manager._LEGACY_DATA_DIR", legacy_dir),
+            patch("storage.database_manager._LEGACY_DB_FILE", old_database_path),
+            patch("storage.database_manager.user_data_dir", return_value=user_data),
+        ):
+            migrated = DatabaseManager(
+                legacy_launchers_path=None,
+                legacy_config_path=None,
+            )
+
+        migrated_icon = user_data / "icons" / "app.png"
+        self.assertTrue(migrated_icon.is_file())
+        self.assertEqual(
+            migrated.load_launchers()[0]["icon"],
+            str(migrated_icon.resolve()),
+        )
 
 
 if __name__ == "__main__":

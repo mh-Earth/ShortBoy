@@ -97,6 +97,7 @@ class LauncherButton(QAbstractButton):
         self._data   : dict[str, Any] = {}
         self._pixmap : QPixmap | None = None
         self._accent : QColor = QColor(BUTTON_ACCENTS[0])
+        self._show_label = True
 
         # Hover animation (0.0 = rest, 1.0 = hovered)
         self._hover_t: float = 0.0
@@ -133,6 +134,10 @@ class LauncherButton(QAbstractButton):
 
     def data(self) -> dict[str, Any]:
         return dict(self._data)
+
+    def set_label_visible(self, visible: bool) -> None:
+        self._show_label = visible
+        self.update()
 
     # ── Animated property ─────────────────────────────────────────────────────
 
@@ -310,7 +315,8 @@ class LauncherButton(QAbstractButton):
             icon_d  = int(min(w, h) * cfg.icon_ratio)
             icon_d  = max(cfg.tile_abs_min // 2, min(icon_d, cfg.icon_max_px))
             label_visible = (
-                bool(label)
+                self._show_label
+                and bool(label)
                 and h >= icon_d + 5 + metrics.height() + 16
             )
             text_h  = metrics.height() if label_visible else 0

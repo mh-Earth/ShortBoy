@@ -55,6 +55,7 @@ class AddButtonTile(QAbstractButton):
         self._anim.setEasingCurve(QEasingCurve.OutCubic)
 
         cfg = get_config()
+        self._show_label = True
         self.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)
         self.setMinimumSize(cfg.tile_abs_min, cfg.tile_abs_min)
         self.setMaximumHeight(cfg.tile_pref_h)
@@ -62,6 +63,10 @@ class AddButtonTile(QAbstractButton):
         self.setAttribute(Qt.WA_Hover, True)
         self.setToolTip("Add a new launcher button  (Ctrl+N)")
         self.clicked.connect(self.add_requested)
+
+    def set_label_visible(self, visible: bool) -> None:
+        self._show_label = visible
+        self.update()
 
     # ── Animated property ─────────────────────────────────────────────────────
 
@@ -129,7 +134,8 @@ class AddButtonTile(QAbstractButton):
             d = int(min(w, h) * cfg.icon_ratio)
             d = max(cfg.tile_abs_min // 2, min(d, cfg.icon_max_px))
             label_visible = (
-                h >= d + 5 + metrics.height() + 16
+                self._show_label
+                and h >= d + 5 + metrics.height() + 16
             )
             label_h = metrics.height() if label_visible else 0
             icon_y = rect.top() + max(8, (h - d - label_h) // 2)

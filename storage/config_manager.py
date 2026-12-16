@@ -31,6 +31,7 @@ DEFAULTS: dict[str, Any] = {
     "appearance": {
         "tile_size": "medium",    # "small" | "medium" | "large"
         "theme"    : "dark",      # folder name inside themes/
+        "show_launcher_labels": True,
     },
     "general": {
         "categories": [
@@ -67,6 +68,18 @@ class ConfigManager:
         self._data = _deep_merge(DEFAULTS, _unflatten(saved))
         if not saved:
             self._save()
+
+    def reload(self) -> None:
+        """Reload settings after a database restore."""
+        saved = self._database.load_settings()
+        self._data = _deep_merge(DEFAULTS, _unflatten(saved))
+
+    def export_backup(self) -> dict[str, Any]:
+        return self._database.export_backup()
+
+    def import_backup(self, backup: Any) -> None:
+        self._database.import_backup(backup)
+        self.reload()
 
     # ── Public read API ───────────────────────────────────────────────────────
 

@@ -25,6 +25,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 from app_support import get_theme_manager
+from dialogs.window_drag import enable_window_drag
 
 # ─────────────────────────────────────────────────────────────────────────────
 _QSS = """
@@ -230,7 +231,9 @@ class AddButtonDialog(QDialog):
         root = QVBoxLayout(self)
         root.setContentsMargins(0, 0, 0, 0)
         root.setSpacing(0)
-        root.addWidget(self._make_header())
+        header = self._make_header()
+        self._window_drag = enable_window_drag(self, header)
+        root.addWidget(header)
         root.addWidget(self._make_body(), 1)
         root.addWidget(self._make_footer())
 
