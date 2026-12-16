@@ -1,151 +1,142 @@
-# ShortBoy
+<p align="center">
+  <img src="icon.png" alt="ShortBoy app icon" width="112">
+</p>
 
-A modern Windows desktop launcher — add shortcuts to apps and websites, 
-organised in a responsive grid. Built with Python and PySide6.
+<h1 align="center">ShortBoy</h1>
 
----
+<p align="center">
+  A lightweight desktop launcher for the apps and websites you use every day.
+</p>
+
+ShortBoy keeps your shortcuts organized in a customizable grid. Add desktop
+applications and websites, group them into categories, and launch them from one
+place.
 
 ## Features
 
-| Feature | Details |
-|---|---|
-| Launcher tiles | Open websites in default browser or run `.exe` / commands |
-| Add / Edit / Delete | Full CRUD via a polished dialog |
-| Website icons | Downloads the largest declared site icon (or `/favicon.ico`) when adding a URL without a custom icon; refresh from the edit dialog or launcher context menu |
-| Categories | Assign launchers, filter from the left sidebar, and manage names in Settings |
-| Drag-and-drop | Reorder tiles, including across categories in All view — order saved automatically |
-| Launcher names | Show or hide tile labels in Appearance settings |
-| Data backup | Export and restore launchers and app settings with JSON from General settings |
-| Status bar | Shows transient feedback and a compact launcher/category summary |
-| SQLite persistence | Launcher data and app settings stored in the per-user app-data folder |
-| Auto-expanding grid | Adds rows when all slots are filled |
-| Error dialogs | Standard Windows-style dialogs for errors |
-| Themes | Choose Light, Dark, Modern Glass, or Liquid Glass |
-
----
+- **One-click launching:** Open websites in your default browser or start
+  applications and commands.
+- **Flexible organization:** Create categories, filter the launcher, and
+  reorder tiles with drag and drop.
+- **Website icons:** Fetch website favicons automatically and refresh them when
+  needed. Tiles fall back to a letter icon when no favicon is available.
+- **Personalized appearance:** Choose Light, Dark, Modern Glass, or Liquid
+  Glass themes; adjust tile size and show or hide tile labels.
+- **Local data and backups:** Store launcher information locally and export or
+  restore launcher data and settings with JSON.
+- **Windows integration:** Use the system tray, single-instance behavior, and
+  standard Windows-style error dialogs.
 
 ## Requirements
 
-- Python 3.11 or newer
-- Windows 10 / 11 (primary target; macOS and Linux work with minor differences)
+- Windows 10 or 11 (primary supported platform)
+- Python 3.11 or later to run from source
+- PySide6 (installed automatically with the project dependencies)
 
----
+macOS and Linux have per-user data paths, but are not regularly tested.
 
-## Installation
+## Run from source
 
-```bash
-# 1. Clone or download the project
-cd launcher
+Clone or download this repository, open a terminal in the project directory,
+then run:
 
-# 2. Create a virtual environment (recommended)
-python -m venv .venv
-.venv\Scripts\activate        # Windows
-# source .venv/bin/activate   # macOS / Linux
-
-# 3. Install dependencies
-pip install -r requirements.txt
-
-# 4. Run
-python main.py
+```powershell
+py -3.11 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install "PySide6>=6.11.0"
+.\.venv\Scripts\python.exe main.py
 ```
 
----
+On macOS or Linux, activate the virtual environment with
+`source .venv/bin/activate`, then run
+`python -m pip install "PySide6>=6.11.0"` and `python main.py`.
 
-## Project Structure
+## Use ShortBoy
 
-```
-ShortBoy/
-├── main.py              Qt entry point, app bootstrap, single-instance guard
-├── app_support.py       Shared design tokens, themes, tile sizing, QSettings
-├── dialogs/             Add/edit launcher, category, and settings dialogs
-├── logic/launcher.py    URL and application launch execution
-├── storage/             SQLite database and legacy JSON migration
-├── ui/                  Main window, tray icon, and error notifications
-├── widgets/             Launcher tiles, grid, and reusable controls
-├── assets/              Global stylesheet
-├── themes/              Theme metadata and stylesheets
-└── data/                SQLite database, legacy JSON files, and cached icons
-```
+1. Select **Add Button** to add an application or website.
+2. Assign a category in the add/edit dialog, then use the category sidebar to
+   filter the grid.
+3. Drag tiles to change their order. Right-click a tile to edit or delete it;
+   website tiles also offer an icon refresh action.
+4. Open **Settings** to choose a theme or tile size, toggle launcher labels, or
+   export/import data.
 
----
-
-## Architecture
-
-```
-main.py
-  ├── app_support.py                    ← shared app settings, themes, layout
-  └── MainWindow (ui/)
-        ├── DatabaseManager (storage/)   ← owns launcher and settings persistence
-        ├── GridWidget  (widgets/)       ← owns layout
-        │     ├── LauncherButton ×N      ← drag source + drop target
-        │     ├── AddButtonTile  ×1      ← always last filled slot
-        │     └── PlaceholderTile ×M    ← empty slots
-        ├── AddButtonDialog (dialogs/)   ← add / edit form
-        ├── Error dialogs (ui/)           ← standard platform dialogs
-        └── launcher.launch() (logic/)  ← URL / app execution
-```
-
-### Signal chain
-
-```
-LauncherButton.clicked           → MainWindow._on_launch()
-LauncherButton.edit_requested    → MainWindow._on_edit_requested()
-LauncherButton.delete_requested  → MainWindow._on_delete_requested()
-LauncherButton.swap_requested    → GridWidget._on_swap_requested()
-                                      → GridWidget.order_changed
-                                          → MainWindow._on_order_changed()
-AddButtonTile.add_requested      → MainWindow._on_open_add_dialog()
-```
-
----
-
-## Data Storage
-
-Launcher records and application configuration are stored in
-`shortboy.db` inside the per-user application data folder. On Windows this is
-`%LOCALAPPDATA%\ShortBoy`; on macOS it is
-`~/Library/Application Support/ShortBoy`; on Linux it is
-`$XDG_DATA_HOME/shortboy` (or `~/.local/share/shortboy`). Data from the previous
-in-install location is migrated on first launch. Legacy `launchers.json` and
-`config.json` files are imported automatically and left in place as recovery
-copies.
-
-| Field | Values | Notes |
-|---|---|---|
-| `type` | `"url"` \| `"app"` | Determines launch strategy |
-| `icon` | file path or `""` | URL launchers download the largest declared site icon (or `/favicon.ico`); initials are used if unavailable |
-| `category` | category name | Defaults to `"Uncategorized"` for older entries |
-| `position` | integer | Grid slot order (0-based) |
-
-SQLite is not encrypted by default; the database file is protected only by
-the operating system's file permissions.
-
-Open the category sidebar from the top toolbar to filter launchers by category
-or choose **All**. Manage category names from Settings. Renaming a category
-updates its launchers; removing one moves those launchers to `Uncategorized`.
-
----
-
-## Keyboard Shortcuts
+### Keyboard shortcuts
 
 | Shortcut | Action |
 |---|---|
-| `Ctrl+N` | Open Add Button dialog |
-| `Esc` | Close any open dialog |
-| Right-click tile | Edit / Delete; refresh website icon for URL launchers |
+| `Ctrl+N` | Add a launcher |
+| `Ctrl+,` | Open Settings |
+| `Esc` | Close the current dialog |
 
----
+## Data and privacy
 
-## Build the Windows Installer
+ShortBoy stores launchers, settings, and cached website icons in the current
+user's application-data folder. On Windows, the default location is:
 
-Install the project dependencies and Inno Setup 6, then run these commands
-from the project directory:
+```text
+%LOCALAPPDATA%\ShortBoy
+```
+
+The database is migrated from the previous in-install location on first launch.
+Existing legacy `launchers.json` and `config.json` files are imported
+automatically when applicable and left in place as recovery copies.
+Importing a JSON backup replaces the current launchers and app settings after
+confirmation.
+
+Data is local and is not encrypted by ShortBoy. Website favicon retrieval
+requires an internet connection; launcher URLs are opened by the default
+browser.
+
+## Build for Windows
+
+### Portable folder
+
+Install the project dependencies, then build from the repository root:
 
 ```powershell
-python -m pip install .
+python -m pip install "PySide6>=6.11.0" "PyInstaller>=6.21.0"
 python -m PyInstaller --noconfirm --clean --distpath dist\release --workpath build\release main.spec
+```
+
+The executable is created at `dist\release\ShortBoy\ShortBoy.exe`. This is a
+one-folder build: keep the accompanying `_internal` directory beside the
+executable.
+
+### Inno Setup installer
+
+Install [Inno Setup 6](https://jrsoftware.org/isinfo.php), build the portable
+folder using the commands above, then compile the installer:
+
+```powershell
 & "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" .\ShortBoy.iss
 ```
 
-The installer is written to `dist\installer\ShortBoy-Setup.exe`. It installs
+The installer is written to `dist\installer\ShortBoy-Setup.exe` and installs
 per-user under `%LOCALAPPDATA%\Programs\ShortBoy`.
+
+## Run tests
+
+```powershell
+python -m unittest discover -s tests -v
+```
+
+## Project layout
+
+```text
+ShortBoy/
+├── main.py              Application entry point
+├── app_support.py       Shared theme, settings, and sizing helpers
+├── assets/              Application stylesheet
+├── dialogs/             Add/edit, category, and settings dialogs
+├── logic/               Application and website launch behavior
+├── storage/             SQLite persistence and data migration
+├── themes/              Theme definitions
+├── ui/                  Main window, tray icon, and error dialogs
+├── widgets/             Launcher tiles and grid controls
+└── tests/               Unit and offscreen UI tests
+```
+
+## License
+
+No license has been specified yet. Reuse and redistribution terms are therefore
+not defined.
